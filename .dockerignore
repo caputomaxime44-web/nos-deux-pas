@@ -1,0 +1,8 @@
+node_modules
+data
+tests
+tools
+blender
+cloudflare
+wrangler.jsonc
+.wrangler
