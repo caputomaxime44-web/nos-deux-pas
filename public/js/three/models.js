@@ -95,7 +95,7 @@ export function many(name, list, mat, shadow = true) {
 /** Libère une scène, sans toucher à ce qui est partagé. */
 export function disposeTree(root) {
   root.traverse((o) => {
-    if (o.isInstancedMesh) o.dispose();
+    if (o.isInstancedMesh || o.isLight) o.dispose?.();   // la lumière garde sinon sa grande image d'ombre
     if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
     for (const m of [].concat(o.material || [])) {
       if (m.userData.shared) continue;

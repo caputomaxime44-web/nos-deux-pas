@@ -116,7 +116,7 @@ class Appart {
         else if (v === 'ville') { const n = Math.round(l / .24); for (let i = 0; i < n; i++) { const e = d + (i + .5) * l / n; b.box(.13, .46, .035, e, 0, 0, c, .012).add(new THREE.ConeGeometry(.09, .09, 4), c, e, .505, 0, { s: [1, 1, .2] }); } for (const y of [.13, .34]) b.box(l, .055, .03, u, y, -.03, c, .01); }
         else if (v === 'mer') { const n = Math.round(l / 1.1); for (let i = 0; i <= n; i++) { const e = d + i * l / n; b.cyl(.055, .55, e, 0, 0, '#d9b98a', .045).sph(.055, e, .56, 0, c); if (i < n) for (const y of [.46, .26]) b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, .25, .5, .75, 1].map((t) => new V(e + t * l / n, y - Math.sin(t * Math.PI) * .09, 0))), 14, .018, 6), '#fff6e2', 0, 0, 0); } }
         else { const n = Math.round(l / 1.5); for (let i = 0; i <= n; i++) { const e = d + i * l / n; b.cyl(.075, .58, e, 0, 0, c2, .065).sph(.085, e, .6, 0, '#ffffff', { s: [1, .5, 1] }); } for (const y of [.2, .43]) b.cyl(.045, l, u, y - l / 2, 0, c, .045, { rz: Math.PI / 2 }); b.box(l, .03, .08, u, .47, 0, '#ffffff', .012); } }
-      const o = new THREE.Mesh(b.fin('F'), clayOf()); o.castShadow = o.receiveShadow = true; m.a === 'x' ? o.position.set(0, 0, m.p) : (o.position.set(m.p, 0, 0), o.rotation.y = -Math.PI / 2); R.add(o);
+      const o = new THREE.Mesh(b.fin('F', false), clayOf()); o.castShadow = o.receiveShadow = true; m.a === 'x' ? o.position.set(0, 0, m.p) : (o.position.set(m.p, 0, 0), o.rotation.y = -Math.PI / 2); R.add(o);
     }
     this.scene.add(R); for (const k in P.LIEUX) this.ctx.room.el.classList.toggle('ap-' + k, k === v);
   }

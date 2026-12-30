@@ -109,12 +109,16 @@ for (const d of Object.values(MEUBLES)) if (d.t === 'deco' && !['m', 't'].includ
 const cache = new Map();
 const formes = (k) => { if (!cache.has(k)) { const b = new Atelier(MEUBLES[k].dz); MEUBLES[k].f(b); cache.set(k, { A: b.fin('A'), F: b.fin('F'), G: b.fin('G'), V: b.fin('V') }); } return cache.get(k); };
 const verre = () => clayOf('#ffffff', { transparent: true, opacity: .72, roughness: .12, rim: .8 });
+/** assemble les formes d'un atelier : A couleur choisie, F fixes, V verre, G lumière */
+export function assembler(f, c, g = new THREE.Group()) {
+  const put = (q, m, sh = true) => { const o = new THREE.Mesh(q, m); o.castShadow = sh; o.receiveShadow = true; g.add(o); return o; };
+  if (f.A) g.corps = put(f.A, clayOf(c || '#ffffff')); if (f.F) put(f.F, clayOf('#ffffff')); if (f.V) put(f.V, verre(), false);
+  if (f.G) { const m = clay('#ffffff', { rim: 0 }); m.emissive = new THREE.Color('#ffffff'); m.emissiveIntensity = 0; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor;'); }; m.customProgramCacheKey = () => 'lampe'; g.lampe = put(f.G, m, false); }
+  return g;
+}
 /** un meuble prêt à poser ; g.lampe est sa partie lumineuse */
 export function meuble(k, c) {
-  const d = MEUBLES[k], f = formes(k), g = new THREE.Group(); g.userData.k = k;
-  const put = (q, m, sh = true) => { const o = new THREE.Mesh(q, m); o.castShadow = sh; o.receiveShadow = true; g.add(o); return o; };
-  if (f.A) g.corps = put(f.A, clayOf(c || d.c || '#ffffff')); if (f.F) put(f.F, clayOf('#ffffff')); if (f.V) put(f.V, verre(), false);
-  if (f.G) { const m = clay('#ffffff', { rim: 0 }); m.emissive = new THREE.Color('#ffffff'); m.emissiveIntensity = 0; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor;'); }; m.customProgramCacheKey = () => 'lampe'; g.lampe = put(f.G, m, false); }
+  const d = MEUBLES[k], g = new THREE.Group(); g.userData.k = k; assembler(formes(k), c || d.c, g);
   if (d.abat) { const m = clay(c || d.c); m.emissive = new THREE.Color(c || d.c); m.emissiveIntensity = 0; g.corps.material = g.abat = m; }
   return g;
 }

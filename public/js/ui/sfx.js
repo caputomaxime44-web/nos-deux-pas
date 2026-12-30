@@ -42,3 +42,6 @@ const S = {
 S.sonne = () => [784, 988, 1175, 988, 784, 988, 1175].forEach((f, i) => tone(f, .25, { v: .2, type: 'triangle', at: i * .12 }));
 export function sfx(n) { if (muted || !ac || ac.state !== 'running') return; try { S[n]?.(); } catch {} }
 export const buzz = (p = 12) => { try { navigator.vibrate?.(p); } catch {} };
+
+/** une note de xylophone (0 = do) */
+export function note(i) { if (muted) return; wake(); if (!ac) return; const f = [523, 587, 659, 698, 784, 880, 988, 1047][((i % 8) + 8) % 8]; tone(f, .5, { type: 'triangle', v: .3 }); tone(f * 3, .12, { v: .08 }); }

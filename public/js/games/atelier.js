@@ -22,7 +22,8 @@ export class Atelier {
   pil(r, l, x, y, z, c = 'A', o) { return this.add(new THREE.CapsuleGeometry(r, l, 4, 12), c, x, y, z, o); }
   obj(n, x, y, z, s = 1, ry = 0, c = '#ffffff', o) { return this.add(geo(n), c, x, y, z, { ry, s, ...o }); }
   legs(w, d, h, c = BOIS2, r = .035, y = 0) { for (const i of [-1, 1]) for (const j of [-1, 1]) this.cyl(r * .75, h, i * w, y, j * d, c, r); return this; }
-  fin(k) {
+  /** garde : la forme sert ailleurs et survit à la scène */
+  fin(k, garde = true) {
     const l = this.l[k]; if (!l.length) return null;
     let n = 0, t = 0; for (const [g] of l) { n += g.attributes.position.count; t += g.index.count; }
     const p = new Float32Array(n * 3), no = new Float32Array(n * 3), c = new Float32Array(n * 3).fill(1), id = new Uint32Array(t), nm = new THREE.Matrix3(); let v = 0, i = 0;
@@ -31,7 +32,7 @@ export class Atelier {
       for (let q = 0; q < gp.count; q++) { P.fromBufferAttribute(gp, q).applyMatrix4(m).toArray(p, (v + q) * 3); P.fromBufferAttribute(gn, q).applyMatrix3(nm).normalize().toArray(no, (v + q) * 3); const o = (v + q) * 3; c[o] = col.r * (gc ? gc.getX(q) : 1); c[o + 1] = col.g * (gc ? gc.getY(q) : 1); c[o + 2] = col.b * (gc ? gc.getZ(q) : 1); }
       for (let q = 0; q < g.index.count; q++) id[i++] = g.index.getX(q) + v; v += gp.count; if (!g.userData.shared) g.dispose();
     }
-    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(p, 3)); out.setAttribute('normal', new THREE.BufferAttribute(no, 3)); out.setAttribute('color', new THREE.BufferAttribute(c, 3)); out.setIndex(new THREE.BufferAttribute(id, 1)); out.computeBoundingSphere(); out.computeBoundingBox(); out.userData.shared = true; return out;
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(p, 3)); out.setAttribute('normal', new THREE.BufferAttribute(no, 3)); out.setAttribute('color', new THREE.BufferAttribute(c, 3)); out.setIndex(new THREE.BufferAttribute(id, 1)); out.computeBoundingSphere(); out.computeBoundingBox(); out.userData.shared = garde; return out;
   }
 }
 

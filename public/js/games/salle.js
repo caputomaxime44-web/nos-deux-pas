@@ -33,7 +33,7 @@ export class Room {
     v.onclick = (e) => {
       const b = e.target.closest('button'); if (!b) return; const d = b.dataset; sfx('tap'); g.geste?.();
       if ('q' in d) { if (this.wait) this.say('non'); this.bye(); }
-      else if ('solo' in d) this.launch({ sid: 'solo', seed: Math.floor(Math.random() * 1e9), host: true, solo: true });
+      else if ('solo' in d) this.launch({ sid: 'solo', seed: this.graine(), host: true, solo: true });
       else if ('inv' in d) this.invite();
       else if ('no' in d) { this.say('non'); clearInterval(this.nag); this.wait = false; this.sid = null; this.showLobby(); }
       else if ('msg' in d) { s.add('msgs', { kind: 'jeu', g: g.id, text: `On fait une partie de « ${g.titre} » ?` }, 'jeu'); toast('Invitation déposée dans vos messages.'); }
@@ -53,7 +53,7 @@ export class Room {
     } else if (m.k === 'non') { if (this.asked === m.s) this.dismiss?.(); if (this.sid === m.s && this.wait) { clearInterval(this.nag); this.wait = false; this.sid = null; toast(`${who} ne peut pas jouer maintenant.`); this.showLobby(); } }
     else if (m.s !== this.sid || !this.sid || this.solo) return;
     else if (this.libre) { if (m.k === 'bye') this.play_?.parti?.(); }
-    else if (m.k === 'ok' && this.host) { if (this.wait) { clearInterval(this.nag); this.wait = false; this.seed = Math.floor(Math.random() * 1e9); this.say('go', { seed: this.seed }); this.launch({ sid: this.sid, seed: this.seed, host: true }); } else if (this.playing) this.say('go', { seed: this.seed }); }
+    else if (m.k === 'ok' && this.host) { if (this.wait) { clearInterval(this.nag); this.wait = false; this.seed = this.graine(); this.say('go', { seed: this.seed }); this.launch({ sid: this.sid, seed: this.seed, host: true }); } else if (this.playing) this.say('go', { seed: this.seed }); }
     else if (m.k === 'go' && !this.host) { if (this.playing && this.seed === m.seed) return; clearInterval(this.nag); this.seed = m.seed; this.launch({ sid: m.s, seed: m.seed, host: false }); }
     else if (m.k === 'hb') this.heard = performance.now();
     else if (m.k === 'fin') this.end(m.r, true);
@@ -67,7 +67,9 @@ export class Room {
   }
   /** prévient l'autre qu'on l'attend dans un lieu partagé */
   appeler(id, v) { this.say('inv', { g: id, s: uid(8), v }); }
-  redo() { this.mine = this.again = false; this.seed = Math.floor(Math.random() * 1e9); this.say('go', { seed: this.seed }); this.launch({ sid: this.sid, seed: this.seed, host: true }); }
+  /** la graine de hasard ; un jeu peut y glisser son propre choix */
+  graine() { return this.g.graine?.(this) ?? Math.floor(Math.random() * 1e9); }
+  redo() { this.mine = this.again = false; this.seed = this.graine(); this.say('go', { seed: this.seed }); this.launch({ sid: this.sid, seed: this.seed, host: true }); }
   async launch({ sid, seed, host, solo = false }) {
     this.stop(); this.sid = sid; this.seed = seed; this.host = host; this.solo = solo; this.over = false; this.mine = this.again = false; this.playing = true; this.lobby = true; this.heard = performance.now();
     const play = this.monter(); if (!play) return this.showLobby();
@@ -99,7 +101,7 @@ export class Room {
       const stars = r.etoiles != null ? `<div class="row" style="justify-content:center;color:var(--jaune)">${[1, 2, 3].map((i) => `<svg class="i" viewBox="0 0 24 24" style="width:44px;height:44px;fill:${i <= r.etoiles ? 'currentColor' : 'none'}"><path d="m12 4 2.400 5 5.500.7-4 3.800 1 5.500-4.900-2.700L7.100 19l1-5.500-4-3.800 5.500-.7z"/></svg>`).join('')}</div>` : '';
       const pt = r.points || {}, v = this.veil(`<h2 style="font-size:30px">${esc(t)}</h2>${stars}${this.faces(face[0], face[1], face[2], face[3], pt[my], pt[s.other])}${r.detail ? `<p>${esc(r.detail)}</p>` : ''}<p style="color:var(--rosetxt)"><b>+${gain} cœurs</b></p><p data-att class="dim"></p><button class="b full" data-re>Rejouer</button><button class="lien" data-q>Quitter</button>`);
       if (this.again) $('[data-att]', v).textContent = `${app.name(s.other)} veut rejouer !`;
-      v.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; g.geste?.(); if ('q' in b.dataset) this.bye(); else if (this.solo) this.launch({ sid: 'solo', seed: Math.floor(Math.random() * 1e9), host: true, solo: true }); else { this.mine = true; b.disabled = true; $('[data-att]', v).textContent = `On attend ${app.name(s.other)}…`; this.say('re'); if (this.again && this.host) this.redo(); } };
+      v.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; g.geste?.(); if ('q' in b.dataset) this.bye(); else if (this.solo) this.launch({ sid: 'solo', seed: this.graine(), host: true, solo: true }); else { this.mine = true; b.disabled = true; $('[data-att]', v).textContent = `On attend ${app.name(s.other)}…`; this.say('re'); if (this.again && this.host) this.redo(); } };
     }, 1500);
   }
 }
