@@ -66,3 +66,15 @@ export function blob(r = .5, a = .28) {
   m.rotation.x = -Math.PI / 2; m.position.y = .01; m.renderOrder = 1;
   return m;
 }
+
+/** la lumière d'une fenêtre posée sur le sol, avec quelques poussières dorées ; k(0…1) règle sa force */
+let carreaux;
+export function rayon({ w = 1.9, d = 2.3, x = 0, z = 0, y = .012, ry = 0, biais = .35, haut = 2.2, n = 26 } = {}) {
+  if (!carreaux) { const c = document.createElement('canvas'); c.width = c.height = 26; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 26, 26); for (const a of [2, 14]) for (const b of [2, 14]) { g.fillStyle = '#777'; g.fillRect(a, b, 10, 10); g.fillStyle = '#fff'; g.fillRect(a + 1, b + 1, 8, 8); } carreaux = new THREE.CanvasTexture(c); carreaux.userData = { shared: true }; }
+  const g = new THREE.Group(), q = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + p.getZ(i) * biais);
+  const m = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: '#ffca7a', alphaMap: carreaux, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .3, polygonOffset: true, polygonOffsetFactor: -4 })); m.position.y = y; m.renderOrder = 1; g.add(m);
+  const P = new Float32Array(n * 3), S = Array.from({ length: n }, () => [Math.random(), Math.random(), Math.random(), Math.random() * 6.28]), o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(P, 3)); o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, haut / 2, 0), haut + w);
+  const pts = new THREE.Points(o, new THREE.PointsMaterial({ map: dot(), color: '#ffe2a0', size: .035, transparent: true, depthWrite: false, opacity: .8 })); g.add(pts); g.position.set(x, 0, z); g.rotation.y = ry;
+  g.anime = (t, k = 1) => { m.material.opacity = .3 * k; pts.material.opacity = .8 * k; g.visible = k > .02; for (let i = 0; i < n; i++) { const [a, b, c, f] = S[i], h = (b + t * .012 * (1 + a)) % 1; P[i * 3] = (a - .5) * w + Math.sin(t * .3 + f) * .16; P[i * 3 + 1] = h * haut; P[i * 3 + 2] = (c - .5) * d + Math.cos(t * .23 + f) * .16; } o.attributes.position.needsUpdate = true; };
+  g.anime(0); return g;
+}

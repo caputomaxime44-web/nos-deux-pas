@@ -35,17 +35,27 @@ export function geo(name) {
   return g;
 }
 
-/** Matière douce avec un liseré de lumière, comme un jouet en vinyle. */
+const GRAIN = 'float gh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}float grain(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z);}';
+/** Matière douce comme un jouet en vinyle : liseré de lumière, passage à l'ombre chaud, et un grain de pâte à modeler tout fin. */
 export function clay(color = '#ffffff', o = {}) {
   const { rim = .35, vertex = true, ...rest } = o;
-  const m = new THREE.MeshStandardMaterial({ color, vertexColors: vertex, roughness: .72, metalness: 0, ...rest });
+  const m = new THREE.MeshStandardMaterial({ color, vertexColors: vertex, roughness: .58, metalness: 0, ...rest });
   m.onBeforeCompile = (s) => {
     s.uniforms.rimK = { value: rim };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPo = position;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float rimK;')
+      .replace('#include <common>', '#include <common>\nuniform float rimK;varying vec3 vPo;' + GRAIN)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        float grF = clamp(1.35 - fwidth(vPo.x + vPo.y + vPo.z) * 34., 0., 1.), grV = grF > 0. ? grain(vPo * 24.) + .5 * grain(vPo * 53.) : 0.;
+        if (grF > 0.) { vec3 grX = dFdx(-vViewPosition), grY = dFdy(-vViewPosition), grA = cross(grY, normal), grB = cross(normal, grX); float grD = dot(grX, grA); normal = normalize(abs(grD) * normal - sign(grD) * (dFdx(grV) * grA + dFdy(grV) * grB) * .0028 * grF); }`)
       .replace('#include <opaque_fragment>', `
         float rimF = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.);
         outgoingLight += rimF * rimK * (diffuseColor.rgb * .75 + .12) * smoothstep(-.6, .7, normal.y + .25);
+        #if NUM_DIR_LIGHTS > 0
+          float chaud = dot(normal, directionalLights[0].direction);
+          outgoingLight += diffuseColor.rgb * diffuseColor.rgb * vec3(.34, .13, .1) * smoothstep(-.45, .05, chaud) * (1. - smoothstep(.05, .6, chaud)) * directionalLights[0].color * .3;
+        #endif
+        outgoingLight = max(vec3(0.), mix(vec3(dot(outgoingLight, vec3(.2126, .7152, .0722))), outgoingLight, 1.13));
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'clay';

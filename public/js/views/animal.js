@@ -7,7 +7,7 @@ import { stage, light, frame } from '../three/stage.js';
 import { Pet, PETS } from '../three/pet.js';
 import { Character } from '../three/character.js';
 import { prop, part, clay, clayOf, rboxMesh, many } from '../three/models.js';
-import { Burst, blob } from '../three/fx.js';
+import { Burst, blob, rayon } from '../three/fx.js';
 import { petShot, hatShot } from '../three/portraits.js';
 import { now, mood, care, streak, age, SHOP, ROOMS, CARE } from '../pet-life.js';
 
@@ -33,6 +33,7 @@ class Room {
     this.bowl = new THREE.Group(); this.bowl.position.set(-1.35, .05, .75); this.bowl.add(part('bowl')); this.food = part('kibble'); this.food.visible = false; this.bowl.add(this.food); this.scene.add(this.bowl);
     this.tub = prop('tub', .0, .05, .15, 1.35); this.tub.visible = false; this.scene.add(this.tub); this.water = new THREE.Mesh(new THREE.CircleGeometry(.5, 32), new THREE.MeshStandardMaterial({ color: '#7fd8ff', transparent: true, opacity: .85, roughness: .1 })); this.water.rotation.x = -Math.PI / 2; this.water.scale.set(1.1, .68, 1); this.water.position.y = .3; this.tub.add(this.water); this.duck = prop('duck', .35, .26, .05, .55, -.6); this.tub.add(this.duck);
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(.16, 24, 16), clayOf('#ff5d73', { vertex: false })); const st = new THREE.Mesh(new THREE.TorusGeometry(.155, .022, 8, 32), clayOf('#ffffff', { vertex: false })); this.ball.add(st); this.ball.castShadow = true; this.ball.position.set(1.2, .21, .9); this.scene.add(this.ball); this.bv = null;
+    this.soleil = rayon({ x: -.75, z: .35, y: .062, ry: .35, w: 2.3, d: 2.6 }); this.scene.add(this.soleil);
     this.hearts = new Burst(this.scene, 'heart', 50); this.bub = new Burst(this.scene, 'ball', 70);
     this.act = null; this.t = 0; this.pos = new THREE.Vector3(0, .05, 0); this.dark = 0; this.people = {};
   }
@@ -57,7 +58,7 @@ class Room {
     this.t += dt; const p = this.pet;
     for (const c of Object.values(this.people)) c.update(dt);
     this.hearts.update(dt); this.bub.update(dt); this.cl.position.x = ((this.t * .04 + 1) % 2) - 1; this.cl.visible = Math.abs(this.cl.position.x) < .55;
-    const k = this.sleep ? 1 : 0; this.dark += (k - this.dark) * Math.min(1, dt * 2.5); this.L.hemi.intensity = 2.3 - 1.45 * this.dark; this.L.sun.intensity = 2.2 - 1.85 * this.dark; this.sky.color.set('#8fd8ff').lerp(new THREE.Color('#1c2260'), Math.max(this.dark, this.nightOut || 0));
+    const k = this.sleep ? 1 : 0; this.dark += (k - this.dark) * Math.min(1, dt * 2.5); this.L.hemi.intensity = this.L.hemi.userData.base * (1 - .63 * this.dark); this.L.sun.intensity = this.L.sun.userData.base * (1 - .84 * this.dark); this.soleil.anime(this.t, (1 - this.dark) * (1 - (this.nightOut || 0))); this.sky.color.set('#8fd8ff').lerp(new THREE.Color('#1c2260'), Math.max(this.dark, this.nightOut || 0));
     if (this.bv) { const b = this.bv; b.t += dt * 1.5; const u = Math.min(1, b.t); this.ball.position.lerpVectors(b.from, b.to, u); this.ball.position.y = .21 + Math.sin(Math.PI * u) * 1.2; this.ball.rotation.x += dt * 9; if (u >= 1) { this.bv = null; sfx('tac'); } }
     if (!p) return;
     const A = this.act;

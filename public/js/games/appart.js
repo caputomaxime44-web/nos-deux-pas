@@ -7,7 +7,7 @@ import { stage, light, pin } from '../three/stage.js';
 import { clay, clayOf, rboxMesh, disposeTree } from '../three/models.js';
 import { Character } from '../three/character.js';
 import { Pet } from '../three/pet.js';
-import { Burst, blob } from '../three/fx.js';
+import { Burst, blob, rayon } from '../three/fx.js';
 import { sticker } from '../three/portraits.js';
 import { now as petNow } from '../pet-life.js';
 import { MEUBLES as M, RAYONS, TEINTES, meuble, teinter, allumer } from './meubles.js';
@@ -149,7 +149,7 @@ class Appart {
   // ── ce qui est enregistré ──
   sync() {
     const docs = this.s.all('appart'), it = this.items = new Map(); for (const d of docs) if (M[d.k] && P.lieuDe(d) === this.v) it.set(d.id, d); this.gr = null;
-    for (const [id, o] of this.objs) if (!it.has(id)) { this.objs.delete(id); o.g.removeFromParent(); disposeTree(o.g); if (this.sel === id) this.choisir(null); this.quitterMeuble(id); }
+    for (const [id, o] of this.objs) if (!it.has(id)) { this.objs.delete(id); o.g.removeFromParent(); if (o.soleil) { o.soleil.removeFromParent(); disposeTree(o.soleil); } disposeTree(o.g); if (this.sel === id) this.choisir(null); this.quitterMeuble(id); }
     for (const [id, i] of it) {
       let o = this.objs.get(id); const key = JSON.stringify([i.x, i.z, i.y, i.u, i.n, i.r, i.o, i.p]);
       if (!o) { o = { g: meuble(i.k, i.c), id, cur: null, s: this.pret ? 0 : 1 }; o.g.userData.id = id; this.objs.set(id, o); this.scene.add(o.g); if (this.pret && i.by !== this.me) this.scintille = id; }
@@ -296,14 +296,17 @@ class Appart {
   update(dt) {
     this.t += dt; const om = stage.renderer.shadowMap; om.autoUpdate = false; om.needsUpdate = this.pair = !this.pair;                    // les ombres : une image sur deux suffit
     if (this.yawTo != null) { const d = tourVers(this.yaw, this.yawTo); this.yaw += d * Math.min(1, dt * 6); this.vues = null; if (Math.abs(d) < .01) this.yawTo = null; }
-    this.cadrer(dt); this.nuit += ((this.soir ? 1 : 0) - this.nuit) * Math.min(1, dt * 3); const N = this.nuit; this.L.hemi.intensity = 2.2 - 1.45 * N; this.L.hemi.color.set('#ffffff').lerp(new THREE.Color('#a9b2ff'), N); this.L.sun.intensity = 2.3 - 1.75 * N; this.L.sun.color.set('#fff3e0').lerp(new THREE.Color('#a9bcff'), N);
+    this.cadrer(dt); this.nuit += ((this.soir ? 1 : 0) - this.nuit) * Math.min(1, dt * 3); const N = this.nuit; this.L.hemi.intensity = this.L.hemi.userData.base * (1 - .66 * N); this.L.hemi.color.set('#ffffff').lerp(new THREE.Color('#a9b2ff'), N); this.L.sun.intensity = this.L.sun.userData.base * (1 - .76 * N); this.L.sun.color.set('#fff0d6').lerp(new THREE.Color('#a9bcff'), N);
     this.lieu.update(dt, this.t, N, this.yaw); if (this.nk !== (this.soir ? 1 : 0)) { this.nk = this.soir ? 1 : 0; this.ctx.room.el.classList.toggle('ap-soir', this.soir); }
     if (!this.vues) { this.vues = 1; for (const w of this.murs) w.on = !w.m.bas && Object.keys(P.PIECES).some((r) => [0, 1, 2, 3].some((n) => P.cote(r, n)?.mur === w.m && this.haut(r, n))); }
     for (const w of this.murs) if (!w.m.bas) { const c = w.on ? 1 : 0; if (w.k !== c) { w.k = Math.abs(c - w.k) < .02 ? c : w.k + (c - w.k) * Math.min(1, dt * 11); w.haut.visible = w.k > .14; w.haut.scale.y = Math.max(.01, w.k); w.bas.visible = !w.haut.visible; } }
     if (this.fant && this.t > this.fant.t) { this.fant = null; this.poserTout(); }
     const k = 1 - Math.exp(-14 * dt); let L = [];
     for (const [id, o] of this.objs) {
-      const i = this.items.get(id), g = o.g; if (!i || !o.to || !o.cur) { g.visible = false; continue; } const d = M[i.k], c = o.cur, q = this.data(id), mur = d.l === 'm' && P.cote(q.r, q.n); for (let n = 0; n < 3; n++) c[n] += (o.to[n] - c[n]) * k; c[3] += tourVers(c[3], o.to[3]) * k; const sup = q.p && this.data(q.p), sm = sup && M[sup.k]?.l === 'm' && P.cote(sup.r, sup.n), mm = mur || sm, mq = mur ? q : sup; g.visible = !mm || this.murs.find((w) => w.m === mm.mur).k > .8 && this.haut(mq.r, mq.n);
+      const i = this.items.get(id), g = o.g; if (!i || !o.to || !o.cur) { g.visible = false; if (o.soleil) o.soleil.visible = false; continue; }
+      // le soleil entre par la fenêtre
+      if (i.k === 'fenetre') { const s = o.soleil ||= this.scene.add(rayon({ w: 1.15, d: 1.35, haut: 1.5, n: 12, y: .035 })) && this.scene.children.at(-1), [x, z] = P.versMonde(o.cur, .1, 1.05); s.position.set(x, 0, z); s.rotation.y = o.cur[3]; s.anime(this.t, 1 - N); }
+      const d = M[i.k], c = o.cur, q = this.data(id), mur = d.l === 'm' && P.cote(q.r, q.n); for (let n = 0; n < 3; n++) c[n] += (o.to[n] - c[n]) * k; c[3] += tourVers(c[3], o.to[3]) * k; const sup = q.p && this.data(q.p), sm = sup && M[sup.k]?.l === 'm' && P.cote(sup.r, sup.n), mm = mur || sm, mq = mur ? q : sup; g.visible = !mm || this.murs.find((w) => w.m === mm.mur).k > .8 && this.haut(mq.r, mq.n);
       if (o.s < 1) o.s = Math.min(1, o.s + dt * 3.6); if (o.rebond > 0) o.rebond = Math.max(0, o.rebond - dt * 2.6); const e = o.s < 1 ? 1 + 2.7 * (o.s - 1) ** 3 + 1.7 * (o.s - 1) ** 2 : 1, r = o.rebond ? Math.sin(o.rebond * 12) * o.rebond * .09 : 0, lev = this.tire && (this.sel === id ? d.l !== 'm' : q.p === this.sel && M[this.items.get(this.sel)?.k]?.l !== 'm') ? .1 : 0; g.position.set(c[0], c[1] + lev, c[2]); g.rotation.y = c[3]; g.scale.set(e * (1 - r * .6), Math.max(.01, e * (1 + r)), e * (1 - r * .6));
       if (d.lum || g.lampe) { const on = !i.off, v = d.ciel ? .55 - .42 * N : on ? (['cheminee', 'bougies', 'poele', 'brasero', 'tiki', 'chandelier', 'lanterne'].includes(i.k) ? .8 + Math.sin(this.t * 11 + c[0]) * .12 : .55) + .4 * N : .02; allumer(g, v); if (d.lum && on && g.visible) L.push([o, d]); }
     }
