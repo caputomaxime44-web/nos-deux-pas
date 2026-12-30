@@ -2,10 +2,11 @@
 // Les fichiers de public/ sont servis par Cloudflare ; tout le reste vit dans un seul objet durable (SQLite).
 import { DurableObject } from 'cloudflare:workers';
 import webpush from 'web-push';
+import { TABLES, DEPOT_MAX, boite, inscrire, musique } from '../relais.js';
 
 const ROOM = /^[0-9a-f]{32}$/, BLOB = /^[0-9a-f]{24}$/, ID = /^[\w:.\-]{1,80}$/, COL = /^[a-z]{2,16}$/;
 const PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
-const PUSH_KINDS = new Set(['message', 'photo', 'vocal', 'bisou', 'jeu', 'lettre', 'dessin', 'question']);
+const PUSH_KINDS = new Set(['message', 'photo', 'vocal', 'bisou', 'jeu', 'lettre', 'dessin', 'question', 'reel', 'musique', 'mot']);
 const MB = 1024 * 1024, PART = MB, HISTORY = 400;
 const SEC = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'" };
 const end = (code, body = null, type = 'text/plain; charset=utf-8') => new Response(body, { status: code, headers: { 'content-type': type, 'cache-control': 'no-store', ...SEC } });
@@ -41,7 +42,8 @@ export class Nous extends DurableObject {
       CREATE TABLE IF NOT EXISTS blobs(room TEXT, id TEXT, size INTEGER, at INTEGER, PRIMARY KEY(room,id)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS parts(id TEXT, n INTEGER, d BLOB, PRIMARY KEY(id,n));
       CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, room TEXT, who TEXT, sub TEXT) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID;`);
+      CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID;${TABLES}`);
+    this.db = { all: (s, ...a) => this.all(s, ...a), run: (s, ...a) => this.run(s, ...a), tx: (f) => ctx.storage.transactionSync(f) };
     const v = this.one("SELECT v FROM meta WHERE k='vapid'")?.v;
     if (v) this.vapid = JSON.parse(v); else { this.vapid = webpush.generateVAPIDKeys(); this.run("INSERT INTO meta VALUES('vapid',?)", JSON.stringify(this.vapid)); }
   }
@@ -78,6 +80,13 @@ export class Nous extends DurableObject {
       for (const { d } of this.all('SELECT d FROM parts WHERE id=? ORDER BY n', p[3])) { out.set(new Uint8Array(d), n); n += d.byteLength; }
       return new Response(out, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, max-age=31536000, immutable', ...SEC } });
     }
+    if (p[1] === 'relais' && (p.length === 3 || p.length === 4)) {
+      if (+req.headers.get('content-length') > DEPOT_MAX) { await req.body?.pipeTo(new WritableStream()).catch(() => {}); return end(413); }
+      const r = boite(this.db, req.method, p[2], p[3], new URL(req.url), req.method === 'POST' ? (await req.text()).slice(0, DEPOT_MAX) : '');
+      if (r.room) { this.cast(r.room, { k: 'relais', who: r.who }); if (r.push) this.notify(r.room, r.who, r.push); }
+      return end(r.code, r.corps, r.type);
+    }
+    if ((p[1] === 'morceau' || p[1] === 'ecoute') && p.length === 3 && this.known(p[2])) { const r = await musique(p[1], new URL(req.url), req.method === 'POST' ? (await req.text()).slice(0, 500) : ''); return end(r.code, r.corps, r.type); }
     return end(404);
   }
 
@@ -149,6 +158,7 @@ export class Nous extends DurableObject {
     else if (m.k === 'push') {
       try { const u = new URL(m.sub.endpoint); if (u.protocol !== 'https:' || !PUSH_HOSTS.test(u.hostname) || !who) return; this.run('INSERT OR REPLACE INTO push VALUES(?,?,?,?)', m.sub.endpoint, room, who, JSON.stringify({ endpoint: m.sub.endpoint, keys: { p256dh: String(m.sub.keys.p256dh), auth: String(m.sub.keys.auth) } })); } catch {}
     }
+    else if (m.k === 'relais') inscrire(this.db, room, who, m.t);
     else if (m.k === 'unpush') this.run('DELETE FROM push WHERE endpoint=?', String(m.endpoint));
     else if (m.k === 'ping') this.send(s, { k: 'pong' });
   }

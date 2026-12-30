@@ -87,6 +87,8 @@ function build() {
   s.onOnline(() => { if (s.partnerOnline && !was && app.partner) toast(`${app.name(s.other)} est là !`); was = s.partnerOnline; document.body.classList.toggle('coupe', !s.connected); });
   if (s.failed !== undefined || s.kind === 'claude') { let told = 0; s.failed = (e) => { if (Date.now() - told < 8000) return; told = Date.now(); toast(e?.code === 'quota_exceeded' ? 'L’espace de stockage de cette page est plein.' : 'Ce changement n’a pas pu être enregistré. Vérifie que tu es invité comme éditeur de la page.'); }; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && app.tab === 'messages') app.views.messages.show(); });
+  const Q = new URLSearchParams(location.search), don = ['lien', 'texte', 'titre'].map((k) => Q.get(k)).filter(Boolean).join(' ');   // menu « Partager » d'Android
+  if (don) { history.replaceState(null, '', location.pathname); setTimeout(() => app.jour?.recu(don), 700); }
   app.go(app.views[location.hash.slice(1)] ? location.hash.slice(1) : 'accueil');
 }
 

@@ -12,7 +12,7 @@ self.addEventListener('fetch', (e) => {
     catch { return (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await c.match('./')) || Response.error(); }
   })());
 });
-const T = { message: ['Nouveau message', 'Tu as reçu un mot doux.', 'messages'], photo: ['Nouvelle photo', 'Une photo t’attend.', 'messages'], vocal: ['Message vocal', 'Sa voix t’attend.', 'messages'], bisou: ['On pense à toi', 'Tu as reçu un geste tendre.', 'accueil'], jeu: ['Une partie ?', 'Ta moitié t’invite à jouer.', 'jeux'], lettre: ['Une lettre', 'Une nouvelle lettre est arrivée.', 'nous'], dessin: ['Un dessin', 'Un dessin à deviner t’attend.', 'jeux'], question: ['Question du jour', 'Ta moitié a répondu, à toi !', 'accueil'] };
+const T = { message: ['Nouveau message', 'Tu as reçu un mot doux.', 'messages'], photo: ['Nouvelle photo', 'Une photo t’attend.', 'messages'], vocal: ['Message vocal', 'Sa voix t’attend.', 'messages'], bisou: ['On pense à toi', 'Tu as reçu un geste tendre.', 'accueil'], jeu: ['Une partie ?', 'Ta moitié t’invite à jouer.', 'jeux'], lettre: ['Une lettre', 'Une nouvelle lettre est arrivée.', 'nous'], dessin: ['Un dessin', 'Un dessin à deviner t’attend.', 'jeux'], question: ['Question du jour', 'Ta moitié a répondu, à toi !', 'accueil'], reel: ['Un reel pour toi', 'Ta moitié a trouvé une pépite.', 'accueil'], musique: ['Un morceau pour toi', 'Ta moitié veut te faire écouter ça.', 'accueil'], mot: ['Mot du jour', 'Ta moitié a joué, à toi !', 'jeux'] };
 self.addEventListener('push', (e) => {
   let k = 'message'; try { k = e.data.json().t; } catch {}
   const [title, body, go] = T[k] || T.message;

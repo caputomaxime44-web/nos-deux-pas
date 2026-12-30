@@ -59,6 +59,12 @@ export function portrait(look, p = 'repos', f = 'joie', big = false) {
   if (!cache.has(k)) cache.set(k, studio((s) => [pose(s, look, p, f)], 260, 260, big ? {} : { target: [0, 1.1, 0], dist: 3.0 }));
   return cache.get(k);
 }
+/** portrait en pied, avec ce que le personnage tient à cet endroit */
+export function portraitAvec(look, p, f, objet) {
+  const k = 'o' + p + f + objet + JSON.stringify(look);
+  if (!cache.has(k)) cache.set(k, studio((s) => { const c = pose(s, look, p, f, 0, -.12); c.tiens(objet); return [c]; }, 200, 200, { target: [0, .72, 0], dist: 4.4 }));
+  return cache.get(k);
+}
 export function petShot(kind, wear, f = 'joie', a = 'repos') {
   const k = 'a' + kind + f + a + JSON.stringify(wear || {});
   if (!cache.has(k)) cache.set(k, studio((s) => { const p = new Pet(kind); p.dress(wear); p.play(a, f); for (let i = 0; i < 25; i++) p.update(.05); p.root.rotation.y = .3; s.add(p.root); return [p]; }, 260, 260, { target: [0, kind === 'lapin' ? .62 : .5, 0], dist: 3.1 }));

@@ -6,6 +6,7 @@ import { prop, part, clayOf } from '../three/models.js';
 import { Pet } from '../three/pet.js';
 import { stage } from '../three/stage.js';
 import { Room } from '../games/salle.js';
+import { Mot } from './mot.js';
 import neige from '../games/neige.js';
 import creperie from '../games/creperie.js';
 import golf from '../games/golf.js';
@@ -28,20 +29,21 @@ const SHOT = {
   dessin: (s, a, b) => { ground(s, '#cbbcff'); const o = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.35, .08), clayOf('#fff', { vertex: false })); o.position.set(0, .95, -.35); o.rotation.x = -.12; o.castShadow = true; s.add(o); P(s, 'heart', 0, .95, -.24, .62, 0); for (const x of [-.45, .45]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, 1.7, 10), clayOf('#b98050', { vertex: false })); l.position.set(x, .7, -.55); l.rotation.z = -x * .22; s.add(l); } ball(s, -.1, .1, .8, .1, '#ffd23f'); ball(s, .15, .1, 1, .1, '#3f8cff'); ball(s, .42, .1, .8, .1, '#43b978'); return [pose(s, a, 'dessine', 'malin', -1.1, .75), pose(s, b, 'pense', 'oh', 1.1, -.5)]; },
 };
 export function jeux(app, el) {
-  const s = app.store, room = new Room(app, GAMES); app.room = room; let mounted = false;
+  const s = app.store, room = new Room(app, GAMES); app.room = room; let mounted = false; const mot = app.mot = new Mot(app);
   dessin.extra = (r) => { const n = pend().length; return n ? `<button class="b j full" data-x="0">Deviner son dessin</button>` : ''; };
   dessin.onextra = () => guess(pend()[0].id);
   const pend = () => s.all('drawings').filter((d) => d.by !== s.me && !d.done);
   const guess = (id) => { room.open('dessin', true); room.mode = 'devine'; room.docId = id; room.lobby = true; room.launch({ sid: 'solo', seed: 1, host: true, solo: true }).finally(() => {}); };
-  el.innerHTML = '<div class="defile"><div class="page"><div class="row"><h1 class="grow">Jeux</h1><span class="dim sm" data-n></span></div><div data-d></div><div class="jeux"></div><p class="dim sm c">Chaque partie rapporte des cœurs, à dépenser pour votre compagnon.</p></div></div>';
+  el.innerHTML = '<div class="defile"><div class="page"><div class="row"><h1 class="grow">Jeux</h1><span class="dim sm" data-n></span></div><div data-d></div><div data-m></div><div class="jeux"></div><p class="dim sm c">Chaque partie rapporte des cœurs, à dépenser pour votre compagnon.</p></div></div>';
   const paint = () => {
     if (!mounted) return; const n = app.name(s.other);
     $('[data-n]', el).textContent = !app.partner ? '' : s.partnerOnline ? `${n} est là, invite !` : `${n} n’est pas là`;
     const d = pend(), last = s.all('drawings').filter((x) => x.by === s.me && x.done).at(-1);
     put($('[data-d]', el), (d.length ? `<button class="card row full" data-dev="${d[0].id}" style="width:100%;text-align:left">${ic('crayon')}<span class="grow"><b class="t" style="font-size:18px">${esc(n)} t’a fait ${d.length > 1 ? d.length + ' dessins' : 'un dessin'}</b><br><span class="dim sm">À toi de deviner</span></span><span class="b s">Deviner</span></button>` : last && s.now() - last.done.t < 3 * 864e5 ? `<div class="card row">${ic('crayon')}<span>${esc(n)} ${last.done.ok ? 'a trouvé' : 'n’a pas trouvé'} ton dessin « ${esc(last.word)} ».</span></div>` : ''));
+    put($('[data-m]', el), mot.etat());
     put($('.jeux', el), Object.values(GAMES).map((g) => { const a = s.get('scores', `${g.id}:a`), b = s.get('scores', `${g.id}:b`), best = Math.max(a?.best || 0, b?.best || 0), me = s.get('scores', `${g.id}:${s.me}`)?.w || 0, ot = s.get('scores', `${g.id}:${s.other}`)?.w || 0; const sc = g.libre ? (g.libre && s.all('appart').filter((x) => x.k).length ? 'Entrer' : 'Nouveau') : best ? `Record ${best}` : me + ot ? `${me} à ${ot}` : ''; let im = ''; try { im = scenic(`jeu-${g.id}${JSON.stringify([app.look('a'), app.look('b')])}`, (sc) => SHOT[g.id](sc, app.look('a'), app.look('b')), { target: [0, .42, 0], dist: 8.2, dir: [0, .2, 1], fov: 24 }); } catch (e) { console.error(e); } return `<button class="jeu" data-j="${g.id}" style="--f:${g.f};--o:${g.o}">${im ? `<img alt="" src="${im}">` : ''}${sc ? `<span class="score num">${sc}</span>` : ''}<h2>${g.titre}</h2><p>${g.court}</p></button>`; }).join(''));
   };
-  el.onclick = (e) => { const j = e.target.closest('[data-j]'), d = e.target.closest('[data-dev]'); if (j) { sfx('pop'); room.mode = null; room.open(j.dataset.j); } else if (d) { sfx('pop'); guess(d.dataset.dev); } };
-  s.watch(['scores', 'drawings', 'people', 'appart'], paint); s.onOnline(paint);
+  el.onclick = (e) => { const j = e.target.closest('[data-j]'), d = e.target.closest('[data-dev]'); if (e.target.closest('[data-mot]')) { sfx('pop'); mot.ouvrir(); } else if (j) { sfx('pop'); room.mode = null; room.open(j.dataset.j); } else if (d) { sfx('pop'); guess(d.dataset.dev); } };
+  s.watch(['scores', 'drawings', 'people', 'appart', 'mot'], paint); s.onOnline(paint);
   return { show() { mounted = true; paint(); }, hide() { mounted = false; }, room };
 }

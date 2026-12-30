@@ -1,7 +1,8 @@
 // Les deux amoureux : un corps en pièces souples, animé à la main par poses.
 import * as THREE from '../../vendor/three.module.min.js';
-import { part, clay, clayOf } from './models.js';
+import { part, clay, clayOf, disposeTree } from './models.js';
 import { Face } from './faces.js';
+import { tenir } from './objets.js';
 
 export const SKINS = ['#ffe9da', '#ffdcc2', '#f9c9a4', '#e3a878', '#c0845a', '#96613f', '#6e4530'];
 export const HAIR_COLORS = ['#2b2130', '#2a201e', '#3f2b22', '#553425', '#8a5230', '#c98a4b', '#f0c871', '#d9602f', '#b9b4c4', '#ff8fb0', '#6d7bff', '#4fc4b0'];
@@ -56,6 +57,15 @@ const POSES = {
   golf: () => ({ lx: -.75, mx: -.75, lz: -.45, mz: -.45, rx: .22, hx: .1, gx: 0, dx: 0 }),
   swing: () => ({ lx: -1.9, mx: -1.9, lz: -.1, mz: -.75, rx: .05, ry: .9 }),
   dessine: (t) => ({ mx: -1.5 + S(t * 7) * .15, mz: .05 + C(t * 6) * .25, lz: .3, hx: .05, hz: .08 }),
+  // selon l'endroit : voir objets.js pour ce que chacun tient
+  haltere: (t) => { const p = t * 3.4; return { lx: -1.35 + S(p) * 1.05, mx: -1.35 - S(p) * 1.05, lz: .22, mz: .22, sq: S(p * 2) * .02, rz: S(p) * .05, hz: -S(p) * .07, gz: .12, dz: .12 }; },
+  tasse: (t) => { const k = Math.max(0, S(t * .8)) ** 3; return { mx: -1.45 - k * .35, mz: -.18 - k * .2, lz: .3, hx: -k * .12, hz: S(t * .9) * .05, sq: S(t * 2.2) * .018 }; },
+  tape: (t) => ({ lx: -1.02 + S(t * 13) * .06, mx: -1.02 - S(t * 13) * .06, lz: -.12, mz: -.12, hx: .12, hz: S(t * .8) * .04, sq: S(t * 2.2) * .015 }),
+  lit: (t) => ({ lx: -1.2, mx: -1.2, lz: -.16, mz: -.16, hx: .14, hy: S(t * .9) * .16, sq: S(t * 2.2) * .015 }),
+  mange: (t) => ({ lx: -1.3 + S(t * 5) * .16, mx: -1.3 - S(t * 5) * .16, lz: .12, mz: .12, sq: Math.abs(S(t * 5)) * .02, hz: S(t * 2.5) * .06 }),
+  porteur: (t) => { const p = t * 6; return { y: Math.abs(S(p)) * .03, gx: S(p) * .5, dx: -S(p) * .5, lx: -S(p) * .6, mx: 0, lz: .3, mz: .34, rz: S(p) * .04 - .03 }; },
+  promene: (t) => { const p = t * 6; return { y: Math.abs(S(p)) * .04, gx: S(p) * .55, dx: -S(p) * .55, lx: -S(p) * .6, mx: -1.45, lz: .25, mz: -.05, rz: S(p) * .05, hz: -S(p) * .06 }; },
+  trinque: (t) => { const p = t * 6.5; return { x: S(p) * .07, y: Math.abs(C(p)) * .06, rz: S(p) * .1, hz: -S(p) * .16, lx: -1.2 + S(p) * .9, lz: .6, mx: -1.7, mz: .15, gx: S(p) * .2, dx: -S(p) * .2 }; },
   gym: (t) => { const p = t * 5; return { rz: S(p) * .35, lx: -2.9, mx: -2.9, lz: .1, mz: .1 }; },
 };
 
@@ -110,6 +120,12 @@ export class Character {
     if (look.glasses) head.add(glasses(look.glasses));
     if (look.hoops) head.add(...hoops());
     if (look.stud) { const o = new THREE.Mesh(bead ||= share(new THREE.SphereGeometry(.013, 12, 8)), metal('#f4f6ff')); o.position.set(-.034, .316, .432); head.add(o); }
+    if (this.objet) { const k = this.objet; this.tenus = []; this.objet = ''; this.tiens(k); }
+  }
+  /** met un objet dans les mains (voir objets.js) ; rien pour les vider */
+  tiens(k = '') {
+    if (k === (this.objet || '') && (!k || this.tenus?.length)) return this;
+    this.tenus?.forEach((o) => { o.removeFromParent(); disposeTree(o); }); this.objet = k; this.tenus = tenir(this, k); return this;
   }
   mood(name) { this.face.set(name); return this; }
   play(pose, face, dur) {
@@ -139,7 +155,7 @@ export class Character {
     this.armL.rotation.set(c.lx, 0, c.lz); this.armR.rotation.set(c.mx, 0, -c.mz);
     this.legL.rotation.set(c.gx, 0, c.gz); this.legR.rotation.set(c.dx, 0, -c.dz);
   }
-  dispose() { this.face.tex.dispose(); this.root.removeFromParent(); }
+  dispose() { this.tiens(''); this.face.tex.dispose(); this.root.removeFromParent(); }
 }
 
 export function shade(hex, d) { const c = new THREE.Color(hex), h = {}; c.getHSL(h); return '#' + c.setHSL(h.h, h.s, Math.max(.05, Math.min(.95, h.l + d))).getHexString(); }

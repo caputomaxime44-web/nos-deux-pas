@@ -9,13 +9,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import webpush from 'web-push';
+import { TABLES, DEPOT_MAX, boite, inscrire, musique } from './relais.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.join(HERE, 'public');
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webmanifest: 'application/manifest+json', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2', ico: 'image/x-icon' };
 const ROOM = /^[0-9a-f]{32}$/, ID = /^[\w:.\-]{1,80}$/, COL = /^[a-z]{2,16}$/;
 const PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
-const PUSH_KINDS = new Set(['message', 'photo', 'vocal', 'bisou', 'jeu', 'lettre', 'dessin', 'question']);
+const PUSH_KINDS = new Set(['message', 'photo', 'vocal', 'bisou', 'jeu', 'lettre', 'dessin', 'question', 'reel', 'musique', 'mot']);
 const MB = 1024 * 1024;
 
 export function createServer({ dataDir = process.env.DATA_DIR || path.join(HERE, 'data'), maxRooms = +process.env.MAX_ROOMS || 500, roomMb = +process.env.ROOM_MB || 2000, history = 400 } = {}) {
@@ -28,8 +29,9 @@ export function createServer({ dataDir = process.env.DATA_DIR || path.join(HERE,
     CREATE TABLE IF NOT EXISTS rooms(room TEXT PRIMARY KEY, rev INTEGER, created INTEGER) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS blobs(room TEXT, id TEXT, size INTEGER, at INTEGER, PRIMARY KEY(room,id)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, room TEXT, who TEXT, sub TEXT) WITHOUT ROWID;
-    CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID;`);
-  const q = (s) => db.prepare(s);
+    CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID;${TABLES}`);
+  const q = (s) => db.prepare(s), pret = new Map(), tot = (s) => { if (!pret.has(s)) pret.set(s, q(s)); return pret.get(s); };
+  const petit = { all: (s, ...a) => tot(s).all(...a), run: (s, ...a) => tot(s).run(...a), tx: (f) => { db.exec('BEGIN'); try { f(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } } };
   const Q = {
     room: q('SELECT rev FROM rooms WHERE room=?'), nRooms: q('SELECT count(*) n FROM rooms'), mkRoom: q('INSERT INTO rooms VALUES(?,0,?)'), bump: q('UPDATE rooms SET rev=rev+1 WHERE room=? RETURNING rev'),
     rec: q('SELECT at FROM recs WHERE room=? AND col=? AND id=?'), put: q('INSERT OR REPLACE INTO recs VALUES(?,?,?,?,?,?)'), nRecs: q('SELECT count(*) n FROM recs WHERE room=?'),
@@ -76,7 +78,7 @@ export function createServer({ dataDir = process.env.DATA_DIR || path.join(HERE,
   const SEC = {
     'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
     'permissions-policy': 'camera=(self), microphone=(self), geolocation=(self)',
-    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lastfm.freetls.fastly.net; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss: https://ws.audioscrobbler.com; frame-src https://www.instagram.com https://open.spotify.com https://widget.deezer.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
   };
   const end = (res, code, body = '', type = 'text/plain; charset=utf-8') => { if (!res.headersSent) res.writeHead(code, { 'content-type': type, ...SEC }); res.end(body); };
   const known = (room) => ROOM.test(room) && Q.room.get(room);
@@ -109,6 +111,13 @@ export function createServer({ dataDir = process.env.DATA_DIR || path.join(HERE,
       if (req.method === 'DELETE') { Q.blobDel.run(p[2], p[3]); return fs.unlink(f, () => end(res, 200)); }
       return fs.readFile(f, (e, b) => { if (e) return end(res, 404); res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': b.length, 'cache-control': 'private, max-age=31536000, immutable', ...SEC }); res.end(b); });
     }
+    const corps = (max, suite) => { if (req.method !== 'POST') return suite(''); const bufs = []; let n = 0; req.on('data', (c) => { n += c.length; if (n > max) { end(res, 413); req.destroy(); } else bufs.push(c); }); req.on('end', () => { if (!res.writableEnded) try { suite(Buffer.concat(bufs).toString()); } catch (e) { console.error('dépôt refusé :', e.message); end(res, 400); } }); };
+    if (p[1] === 'relais' && (p.length === 3 || p.length === 4)) return corps(DEPOT_MAX, (t) => {
+      const r = boite(petit, req.method, p[2], p[3], url, t);
+      if (r.room) { cast(r.room, { k: 'relais', who: r.who }); if (r.push) notify(r.room, r.who, r.push); }
+      end(res, r.code, r.corps, r.type);
+    });
+    if ((p[1] === 'morceau' || p[1] === 'ecoute') && p.length === 3 && known(p[2])) return corps(500, (t) => { musique(p[1], url, t).then((r) => end(res, r.code, r.corps, r.type)); });
     end(res, 404);
   }
 
@@ -169,6 +178,7 @@ export function createServer({ dataDir = process.env.DATA_DIR || path.join(HERE,
       else if (m.k === 'push') {
         try { const u = new URL(m.sub.endpoint); if (u.protocol !== 'https:' || !PUSH_HOSTS.test(u.hostname) || !s.who) return; Q.pushAdd.run(m.sub.endpoint, s.room, s.who, JSON.stringify({ endpoint: m.sub.endpoint, keys: { p256dh: String(m.sub.keys.p256dh), auth: String(m.sub.keys.auth) } })); } catch {}
       }
+      else if (m.k === 'relais') inscrire(petit, s.room, s.who, m.t);
       else if (m.k === 'unpush') Q.pushDel.run(String(m.endpoint));
       else if (m.k === 'ping') send(s, { k: 'pong' });
     }

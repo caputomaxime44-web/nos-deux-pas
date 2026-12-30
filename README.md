@@ -5,9 +5,11 @@ La petite application des couples à distance : messages, photos, distance, retr
 ## Ce qu'il y a dedans
 
 - **Accueil** : vos deux personnages sur la planète, les kilomètres et l'heure de chacun, le compte à rebours des retrouvailles, les jours ensemble et à distance, les prochains anniversaires, une question du jour, et des bisous, câlins et pensées à envoyer.
+- **Votre journée** (sur l'accueil) : l'endroit où est chacun, avec l'accessoire dans les mains du personnage (haltères à la salle, tasse au café…), les pas de chacun et leur objectif, les reels du jour, et ce que chacun écoute.
 - **Messages** : texte, photos, vocaux, autocollants avec vos têtes, réactions, réponses.
 - **Animal** : un compagnon à nourrir, laver, câliner, faire jouer et habiller. Vous gagnez des cœurs en vous en occupant tous les deux.
 - **Jeux** : bataille de neige, minigolf, luge, crêperie à deux, dessine et devine. En direct ensemble ou, si l'autre dort, contre un robot (pour le dessin : laisse-lui un dessin à deviner).
+- **Mot du jour** (dans Jeux) : un mot de cinq lettres à trouver en six essais, en français et en anglais, le même pour vous deux, nouveau chaque jour.
 - **Notre appart** (dans Jeux) : salon, cuisine, chambre, salle de bain et balcon à meubler ensemble, avec 83 meubles et objets à placer, tourner et recolorer, des murs et des sols à choisir, et vos photos dans les cadres. En mode « Vivre », vos personnages s'y promènent, s'assoient, cuisinent, dorment, et votre animal aussi. Tout reste en place et se voit en direct chez l'autre.
 - **Vos personnages** : deux looks déjà prêts, ou à composer soi-même dans le profil.
 - **Nous** : dates, album, lettres à ouvrir un jour précis, liste d'envies, réglages.
@@ -67,9 +69,21 @@ Le code de 20 caractères ouvre et déchiffre tout. Gardez-le chacun en lieu sû
 
 Messages, photos, vocaux, dates et lettres sont chiffrés sur vos appareils avant d'être envoyés. Le serveur voit seulement quand vous êtes connectés, le nombre et la taille des envois, et leur type (« photo », « message »). Une lettre datée est cachée par l'application jusqu'au jour dit ; quelqu'un de très bricoleur pourrait la lire avant sur son propre appareil.
 
+## Pas, endroits, reels et musique
+
+Tout peut se noter à la main. Pour l'automatique, l'application donne à chacun une adresse secrète (« Nous > Réglages > Pas, endroits et musique ») :
+
+- **Pas** : une appli comme HC Webhook (Android) ou Health Webhook (iPhone) les envoie, ou bien l'app Raccourcis de l'iPhone. Une page web n'a pas accès au podomètre.
+- **Endroits** : « Reconnaître cet endroit » compare la position à l'ouverture de l'application. Les coordonnées restent sur l'appareil, seul le nom de l'endroit est partagé. Sur iPhone, un raccourci « Arrivée » le fait sans ouvrir l'application.
+- **Reels** : lien collé, menu « Partager » (Android, application installée) ou raccourci (iPhone).
+- **Musique** : lien Spotify ou Deezer partagé, ou écoute en direct grâce à Last.fm, le seul carnet que les deux services remplissent. Il faut une clé gratuite Last.fm.
+
+Un téléphone ne sait pas chiffrer comme l'application : ce qui arrive par l'adresse secrète (nombre de pas, nom d'endroit, lien) est lisible par le serveur. Il garde dix jours de pas. Couper ou changer l'adresse efface tout.
+
 ## Pour bricoler
 
 - `npm test` : règles des jeux, appartement, dates, animal et serveur.
+- `relais.js` : la boîte aux lettres des téléphones et les fiches des morceaux, partagées par les deux serveurs.
 - `server.js` et `cloudflare/serveur.js` : les deux versions du petit serveur, aux mêmes règles.
 - `public/` : l'application, sans étape de construction (Three.js est fourni dans `public/vendor`).
 - `blender/build.sh` : refabrique les personnages et les décors (modelés par script, nettoyés avec Blender) vers `public/assets/models.js`.

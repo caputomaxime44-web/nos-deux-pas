@@ -119,7 +119,7 @@ export class Globe {
     [me, other].forEach((p, i) => {
       if (!p?.look) { if (this.chars[i]) { this.chars[i].dispose(); this.chars[i] = null; } return; }
       if (!this.chars[i]) { this.chars[i] = new Character(p.look); this.scene.add(this.chars[i].root); this.chars[i].root.scale.setScalar(.6); }
-      const c = this.chars[i]; c.setLook(p.look); c.rest = [p.pose || 'repos', p.face || 'calme']; if (!c.until) c.play(...c.rest);
+      const c = this.chars[i]; c.setLook(p.look); c.tiens(p.objet || ''); c.rest = [p.pose || 'repos', p.face || 'calme']; if (!c.until) c.play(...c.rest);
     });
     const ca = me?.city || { lat: 46, lng: 2 }, cb = other?.city || null;
     const a = place(ca.lat, ca.lng), b = cb ? place(cb.lat, cb.lng) : a.clone();

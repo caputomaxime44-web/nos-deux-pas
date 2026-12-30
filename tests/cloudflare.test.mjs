@@ -36,6 +36,15 @@ test('messages abîmés, autre site et excès', async () => {
     for (let i = 0; i < 400; i++) a.dis({ k: 'older', before: 0 }); await pause(500); assert.ok(a.q.filter((m) => m.k === 'older').length < 300, 'débit limité');
   } finally { await x.fin(); }
 });
+test('boîte aux lettres des téléphones et fiches des morceaux', async () => {
+  const vus = [], x = await lancer({ dehors: (r) => { vus.push(new URL(r.url).hostname); return new Response(JSON.stringify(r.url.includes('audioscrobbler') ? { recenttracks: { track: [] } } : { title: 'Titre', artist: { name: 'Artiste' } })); } }), k = '1'.repeat(32), k2 = '2'.repeat(32), va = (q, o) => fetch(`${x.u}/api/relais/${q}`, o); try {
+    assert.equal((await va(k + '?pas=5')).status, 404); const a = client(x.u, { room: R, who: 'a', create: true }), b = client(x.u, { room: R, who: 'b', create: true }); await a.lis('init'); await b.lis('init'); a.dis({ k: 'relais', t: k }); a.dis({ k: 'ping' }); await a.lis('pong');
+    assert.equal((await va(k + '?pas=8%20432')).status, 200); assert.equal((await b.lis('relais')).who, 'a'); const t = new Date().toISOString(); assert.equal((await va(k, { method: 'POST', body: JSON.stringify({ steps: [{ count: 9100, start_time: t, end_time: t }] }) })).status, 200); await va(k + '?lieu=cafe'); await va(k + '?reel=https://www.instagram.com/reel/DAbC12345/');
+    const d = await (await va(k)).json(); assert.deepEqual(Object.values(d.pas), [9100]); assert.equal(d.lieu.v, 'cafe'); assert.equal(d.reels[0].u, 'https://www.instagram.com/reel/DAbC12345/'); assert.equal((await va(`${k}/${d.reels[0].id}`, { method: 'DELETE' })).status, 200); assert.equal((await (await va(k)).json()).reels.length, 0);
+    assert.equal((await va(k, { method: 'POST', body: Buffer.alloc(5e6) })).status, 413); a.dis({ k: 'relais', t: k2 }); a.dis({ k: 'ping' }); await a.lis('pong'); assert.equal((await va(k)).status, 404); a.dis({ k: 'relais', t: null }); a.dis({ k: 'ping' }); await a.lis('pong'); assert.equal((await va(k2)).status, 404);
+    assert.equal((await (await fetch(`${x.u}/api/morceau/${R}?u=https://www.deezer.com/track/42`)).json()).t, 'Titre'); assert.equal((await fetch(`${x.u}/api/morceau/${R}?u=https://127.0.0.1/`)).status, 422); assert.equal((await fetch(`${x.u}/api/morceau/${R2}?u=https://www.deezer.com/track/42`)).status, 404); assert.ok((await (await fetch(`${x.u}/api/ecoute/${R}`, { method: 'POST', body: JSON.stringify({ u: 'lea', k: 'f'.repeat(32) }) })).json()).recenttracks); assert.deepEqual([...new Set(vus)].sort(), ['api.deezer.com', 'ws.audioscrobbler.com']);
+  } finally { await x.fin(); }
+});
 test('photos chiffrées : une grande photo revient intacte, suppression, limites', async () => {
   const x = await lancer({ STORAGE_MB: '8' }), blob = (r, id = '', o) => fetch(`${x.u}/api/blob/${r}${id && '/' + id}`, o); try {
     assert.equal((await blob(R, '', { method: 'POST', body: 'x' })).status, 404); const a = client(x.u, { room: R, who: 'a', create: true }); await a.lis('init');

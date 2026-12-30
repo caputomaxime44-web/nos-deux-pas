@@ -80,7 +80,7 @@ export class WsStore extends Store {
         clearInterval(this.beat);
         this.beat = setInterval(() => { if (Date.now() - this.heard > 40000) this.ws.close(); else this.raw({ k: 'ping' }); }, 15000);
         this.raw({ k: 'vis', v: !document.hidden });
-        this.first?.('ok'); this.first = null; break;
+        this.first?.('ok'); this.first = null; this.hear('pret'); break;
       case 'rec': this.store(m.r); this.seen(m.r[3]); break;
       case 'ack': {
         const o = [...this.out.values()].find((x) => x.n === m.n); if (!o) break;
@@ -94,6 +94,7 @@ export class WsStore extends Store {
         break;
       }
       case 'on': this.setOnline(m.who.includes(this.other) && !!this.me, true); break;
+      case 'relais': this.hear('relais', m.who); break;                 // un téléphone a déposé ses pas, son lieu ou un reel
       case 'live': { const d = this.unsealJ(m.d); if (d && d.w !== this.me) this.hear(d.p, d.v); break; }
       case 'older': m.recs.forEach((r) => this.store(r)); this.olderOk?.(m.recs.length); break;
     }
