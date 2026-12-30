@@ -86,7 +86,7 @@ export class Nous extends DurableObject {
       if (r.room) { this.cast(r.room, { k: 'relais', who: r.who }); if (r.push) this.notify(r.room, r.who, r.push); }
       return end(r.code, r.corps, r.type);
     }
-    if ((p[1] === 'morceau' || p[1] === 'ecoute') && p.length === 3 && this.known(p[2])) { const r = await musique(p[1], new URL(req.url), req.method === 'POST' ? (await req.text()).slice(0, 500) : ''); return end(r.code, r.corps, r.type); }
+    if (['morceau', 'ecoute', 'extraits'].includes(p[1]) && p.length === 3 && this.known(p[2])) { const r = await musique(p[1], new URL(req.url), req.method === 'POST' ? (await req.text()).slice(0, 500) : ''); return end(r.code, r.corps, r.type); }
     return end(404);
   }
 

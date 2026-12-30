@@ -78,7 +78,10 @@ export class WsStore extends Store {
         this.ready = true; this.create = false; this.wait = 600; this.setOnline(this.partnerOnline, true);
         for (const o of this.out.values()) this.ship(o);
         clearInterval(this.beat);
-        this.beat = setInterval(() => { if (Date.now() - this.heard > 40000) this.ws.close(); else this.raw({ k: 'ping' }); }, 15000);
+        let tic = 0; this.beat = setInterval(() => {
+          const t = Date.now(); if (t - this.heard > 40000) return this.ws.close(); if (++tic % 3 === 0) this.raw({ k: 'ping' });
+          let n = 0; for (const o of this.out.values()) if (t - o.s > 7000 && n++ < 120) this.ship(o);   // un gros envoi d'un coup (toute une maison) peut dépasser le débit du serveur : on renvoie le reste
+        }, 5000);
         this.raw({ k: 'vis', v: !document.hidden });
         this.first?.('ok'); this.first = null; this.hear('pret'); break;
       case 'rec': this.store(m.r); this.seen(m.r[3]); break;
@@ -99,7 +102,7 @@ export class WsStore extends Store {
       case 'older': m.recs.forEach((r) => this.store(r)); this.olderOk?.(m.recs.length); break;
     }
   }
-  ship(o) { o.n = ++this.n; this.raw({ k: 'put', n: o.n, col: o.c, id: o.i, d: o.d === null ? null : this.sealJ(o.d), push: o.p }); }
+  ship(o) { o.n = ++this.n; o.s = Date.now(); this.raw({ k: 'put', n: o.n, col: o.c, id: o.i, d: o.d === null ? null : this.sealJ(o.d), push: o.p }); }
   send(c, i, d, p) { const o = { c, i, d, p }; this.out.set(c + '/' + i, o); idb.put('out', this.pre + c + '/' + i, o); if (this.ready) this.ship(o); }
   pending(c, i) { return this.out.has(c + '/' + i); }
   setMe(who) { this.me = who; mem.set('me:' + this.pre, who); this.raw({ k: 'who', who }); }

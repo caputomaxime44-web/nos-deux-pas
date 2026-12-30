@@ -1,43 +1,13 @@
-// Le magasin de meubles : chaque objet est assemblé en pièces rondes, puis fondu en deux ou trois maillages.
+// Le magasin de meubles, première partie, et la fabrication des objets.
 import * as THREE from '../../vendor/three.module.min.js';
-import { geo, rbox, clay, clayOf } from '../three/models.js';
-
-export const TEINTES = ['#fff6ea', '#ecd9bd', '#c98f5e', '#7d553b', '#ff9db4', '#e5546f', '#ff9b5c', '#ffd25a', '#94d18c', '#3f9c74', '#86cbe8', '#4f7fd9', '#a990ea', '#474d7a', '#332d3d'];
-const BOIS = '#d7a06b', BOIS2 = '#b57e4f', CREME = '#fffaf1', NUIT = '#37334a', GRIS = '#c9ccda', OR = '#ffc94d', VERT = '#5fb36a';
-
-const col = new THREE.Color(), m4 = new THREE.Matrix4(), eu = new THREE.Euler(), qt = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3();
-/** réunit des pièces : A = couleur choisie, F = couleurs fixes, G = ce qui s'allume, V = verre et eau */
-class Atelier {
-  constructor(dz = 0) { this.dz = dz; this.l = { A: [], F: [], G: [], V: [] }; }
-  add(g, c, x, y, z, { rx = 0, ry = 0, rz = 0, s = 1 } = {}) {
-    const k = c === 'A' ? 'A' : c[0] === '*' ? 'G' : c[0] === '~' ? 'V' : 'F', h = k === 'A' ? null : k === 'F' ? c : c.slice(1);
-    m4.compose(P.set(x, y, z + this.dz), qt.setFromEuler(eu.set(rx, ry, rz)), Array.isArray(s) ? Sc.set(...s) : Sc.setScalar(s));
-    this.l[k].push([g, m4.clone(), h]); return this;
-  }
-  box(w, h, d, x, y, z, c = 'A', r = .05, o) { return this.add(rbox(w, h, d, r, 2), c, x, y + h / 2, z, o); }        // y = dessous de la boîte
-  cyl(r, h, x, y, z, c = 'A', r2 = r, o) { return this.add(new THREE.CylinderGeometry(r2, r, h, 26, 1), c, x, y + h / 2, z, o); }
-  sph(r, x, y, z, c = 'A', o) { return this.add(new THREE.SphereGeometry(r, 20, 14), c, x, y, z, o); }
-  tor(r, t, x, y, z, c = 'A', o) { return this.add(new THREE.TorusGeometry(r, t, 10, 30), c, x, y, z, { rx: Math.PI / 2, ...o }); }
-  pil(r, l, x, y, z, c = 'A', o) { return this.add(new THREE.CapsuleGeometry(r, l, 6, 14), c, x, y, z, o); }
-  obj(n, x, y, z, s = 1, ry = 0, c = '#ffffff', o) { return this.add(geo(n), c, x, y, z, { ry, s, ...o }); }
-  legs(w, d, h, c = BOIS2, r = .035, y = 0) { for (const i of [-1, 1]) for (const j of [-1, 1]) this.cyl(r * .75, h, i * w, y, j * d, c, r); return this; }
-  fin(k) {
-    const l = this.l[k]; if (!l.length) return null;
-    let n = 0, t = 0; for (const [g] of l) { n += g.attributes.position.count; t += g.index.count; }
-    const p = new Float32Array(n * 3), no = new Float32Array(n * 3), c = new Float32Array(n * 3).fill(1), id = new Uint32Array(t), nm = new THREE.Matrix3(); let v = 0, i = 0;
-    for (const [g, m, h] of l) {
-      const gp = g.attributes.position, gn = g.attributes.normal, gc = g.attributes.color; nm.getNormalMatrix(m); if (h) col.set(h); else col.setRGB(1, 1, 1);
-      for (let q = 0; q < gp.count; q++) { P.fromBufferAttribute(gp, q).applyMatrix4(m).toArray(p, (v + q) * 3); P.fromBufferAttribute(gn, q).applyMatrix3(nm).normalize().toArray(no, (v + q) * 3); const o = (v + q) * 3; c[o] = col.r * (gc ? gc.getX(q) : 1); c[o + 1] = col.g * (gc ? gc.getY(q) : 1); c[o + 2] = col.b * (gc ? gc.getZ(q) : 1); }
-      for (let q = 0; q < g.index.count; q++) id[i++] = g.index.getX(q) + v; v += gp.count; if (!g.userData.shared) g.dispose();
-    }
-    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(p, 3)); out.setAttribute('normal', new THREE.BufferAttribute(no, 3)); out.setAttribute('color', new THREE.BufferAttribute(c, 3)); out.setIndex(new THREE.BufferAttribute(id, 1)); out.computeBoundingSphere(); out.computeBoundingBox(); out.userData.shared = true; return out;
-  }
-}
+import { clay, clayOf } from '../three/models.js';
+import { Atelier, BOIS, BOIS2, CREME, NUIT, GRIS, OR, VERT, assis, bouq } from './atelier.js';
+import { MAISON, DEHORS } from './meubles-plus.js';
+import { THEMES, BIBELOTS } from './meubles-themes.js';
+export { TEINTES } from './atelier.js';
 
 // n: nom, t: rayon, w/d/h: encombrement, l: 's' sol, 't' tapis, 'm' mur, 'p' petit objet à poser, top: hauteur où l'on pose,
 // c: couleur d'origine, u: façons de s'en servir [x, y, z, angle, pose, visage], lum: lampe [x, y, z]
-const assis = (x, y, z, a = 0, f = 'joie') => [x, y, z, a, 'assis', f];
-const bouq = (b, x, y, z, s) => { for (const [i, [a, q]] of [[-.11, .05], [.10, -.03], [0, .10], [.02, -.09]].entries()) b.obj('flower', x + a * s, y, z + q * s, s * (.62 + i * .06), i * 1.7); };
 export const MEUBLES = {
   // ── salon ──
   canape: { n: 'Canapé', t: 'salon', w: 2, d: 1, h: .95, top: .5, mou: 1, c: '#86cbe8', u: [assis(-.47, .47, .12), assis(.47, .47, .12)], f: (b) => { b.legs(.86, .36, .12); b.box(2, .28, .95, 0, .1, 0, 'A', .1).box(2, .62, .28, 0, .32, -.36, 'A', .13); for (const s of [-1, 1]) b.box(.26, .52, .95, s * .87, .14, 0, 'A', .12).box(.72, .18, .68, s * .37, .34, .1, 'A', .085); b.obj('pillow', -.56, .60, -.06, .55, .3, '#fff1d6').obj('pillow', .56, .60, -.06, .55, -.3, '#ffb3c2'); } },
@@ -101,7 +71,7 @@ export const MEUBLES = {
   bbq: { n: 'Barbecue', t: 'balcon', w: .7, d: .6, h: .95, c: '#e5546f', u: [[0, .02, .68, Math.PI, 'dessine', 'miam']], f: (b) => { for (let i = 0; i < 3; i++) { const a = i * 2.094 + .5; b.cyl(.02, .58, Math.sin(a) * .18, 0, Math.cos(a) * .18, NUIT, .02, { rz: -Math.sin(a) * .2, rx: Math.cos(a) * .2 }); } b.add(new THREE.SphereGeometry(.3, 24, 12, 0, 6.3, Math.PI / 2, Math.PI / 2), 'A', 0, .78, 0, { s: [1, .85, 1] }).tor(.3, .02, 0, .78, 0, NUIT).cyl(.28, .015, 0, .77, 0, NUIT); for (const [x, z, c] of [[-.12, .05, '#c9704a'], [.05, -.09, '#c9704a'], [.13, .09, '#ff9b5c']]) b.pil(.032, .13, x, .815, z, c, { rz: Math.PI / 2, ry: .5 }); b.sph(.05, -.05, .81, .16, '#5fb36a').sph(.05, .17, .81, -.07, '#ffd25a'); } },
   jardiniere: { n: 'Jardinière', t: 'balcon', w: 1, d: .4, h: .6, c: '#c98f5e', f: (b) => { b.box(1, .3, .38, 0, 0, 0, 'A', .05).box(.92, .04, .3, 0, .28, 0, '#6b4a3a', .01); for (let i = 0; i < 6; i++) b.obj('flower', -.4 + i * .16, .3, (i % 2) * .12 - .06, .85, i * 1.3); } },
   parasol: { n: 'Parasol', t: 'balcon', w: .5, d: .5, h: 2, c: '#ff9db4', f: (b) => { b.cyl(.22, .08, 0, 0, 0, GRIS, .2).cyl(.025, 1.85, 0, .05, 0, BOIS2); for (let i = 0; i < 8; i++) b.add(new THREE.ConeGeometry(.95, .42, 6, 1, false, i * Math.PI / 4, Math.PI / 4), i % 2 ? 'A' : CREME, 0, 1.8, 0); b.sph(.045, 0, 2.03, 0, OR); } },
-  citron: { n: 'Citronnier', t: 'balcon', w: .7, d: .7, h: 1.4, c: '#c98f5e', f: (b) => { b.cyl(.2, .34, 0, 0, 0, 'A', .26).tor(.255, .03, 0, .34, 0, 'A').cyl(.22, .02, 0, .32, 0, '#6b4a3a').cyl(.04, .5, 0, .3, 0, BOIS2).sph(.34, 0, 1.02, 0, VERT).sph(.22, .2, .88, .1, VERT).sph(.22, -.2, .9, -.06, VERT); for (const [x, y, z] of [[.2, 1.12, .24], [-.14, .95, .31], [.32, .88, .2], [-.31, 1.05, .12], [.03, 1.25, .22], [-.1, .8, .26]]) b.sph(.055, x, y, z, '#ffdc4a', { s: [.9, 1.15, .9] }); } },
+  citron: { n: 'Citronnier', t: 'balcon', w: .7, d: .7, h: 1.4, c: '#c98f5e', f: (b) => { b.cyl(.2, .34, 0, 0, 0, 'A', .26).tor(.255, .03, 0, .34, 0, 'A').cyl(.22, .02, 0, .332, 0, '#6b4a3a').cyl(.04, .5, 0, .3, 0, BOIS2).sph(.34, 0, 1.02, 0, VERT).sph(.22, .2, .88, .1, VERT).sph(.22, -.2, .9, -.06, VERT); for (const [x, y, z] of [[.2, 1.12, .24], [-.14, .95, .31], [.32, .88, .2], [-.31, 1.05, .12], [.03, 1.25, .22], [-.1, .8, .26]]) b.sph(.055, x, y, z, '#ffdc4a', { s: [.9, 1.15, .9] }); } },
   jacuzzi: { n: 'Jacuzzi', t: 'balcon', w: 1.75, d: 1.75, h: .65, c: '#d7a06b', on: 1, lum: [0, .6, 0], teint: '#7fe0ff', u: [assis(-.47, .3, -.2, .4), assis(.47, .3, -.2, -.4)], f: (b) => { b.cyl(.85, .56, 0, 0, 0, 'A', .85).tor(.79, .08, 0, .57, 0, CREME).cyl(.74, .02, 0, .55, 0, '~#6fd3f5'); for (let i = 0; i < 9; i++) b.sph(.05 + (i % 3) * .02, Math.sin(i * 2.4) * .5, .56, Math.cos(i * 2.4) * .5, '#ffffff', { s: [1, .7, 1] }); for (let i = 0; i < 16; i++) b.box(.02, .5, .02, Math.sin(i * .3927) * .85, .02, Math.cos(i * .3927) * .85, BOIS2, .008, { ry: i * .3927 }); } },
   telescope: { n: 'Télescope', t: 'balcon', w: .7, d: .7, h: 1.3, c: '#474d7a', u: [[0, .02, -.62, 0, 'pense', 'oh']], f: (b) => { for (let i = 0; i < 3; i++) { const a = i * 2.094; b.cyl(.02, .85, Math.sin(a) * .14, 0, Math.cos(a) * .14, BOIS2, .02, { rz: Math.sin(a) * .32, rx: -Math.cos(a) * .32 }); } b.cyl(.075, .72, 0, .62, .03, 'A', .095, { rx: .95 }).cyl(.1, .07, 0, 1.17, .34, OR, .1, { rx: .95 }).cyl(.045, .12, 0, .74, -.3, OR, .04, { rx: .95 }); } },
   // ── déco partout ──
@@ -129,7 +99,12 @@ export const MEUBLES = {
   sapin: { n: 'Sapin de Noël', t: 'deco', w: 1, d: 1, h: 1.75, lum: [0, 1.2, .4], teint: '#ffd58a', f: (b) => { b.obj('pine', 0, 0, 0, .98); for (let i = 0; i < 15; i++) { const y = .42 + i * .075, r = .5 * (1 - i / 17), a = i * 2.4; b.sph(.045, Math.sin(a) * r, y, Math.cos(a) * r, ['*#ff6f86', '*#ffe08a', '*#8fd8ff'][i % 3]); } b.obj('star', 0, 1.68, 0, .3).obj('gift', .34, 0, .3, .32, .4).obj('gift', -.3, 0, .36, .26, -.3); } },
   berceau: { n: 'Tipi à câlins', t: 'deco', w: 1.65, d: 1.65, h: 1.75, c: '#fff6ea', lum: [0, .8, .1], teint: '#ffd9a0', u: [assis(-.46, .16, .5), assis(.46, .16, .5)], f: (b) => { const g = new THREE.ConeGeometry(.82, 1.5, 24, 1, true, .62, 5.04), h = g.clone(); h.index.array.reverse(); h.attributes.normal.array.forEach((v, i, a) => { a[i] = -v; }); b.add(g, 'A', 0, .75, 0).add(h, '#ffe9d2', 0, .75, 0); for (let i = 0; i < 5; i++) { const a = i * 1.2566 + .6; b.cyl(.022, 1.8, Math.sin(a) * .36, 0, Math.cos(a) * .36, BOIS2, .018, { rz: Math.sin(a) * .47, rx: -Math.cos(a) * .47 }); } b.cyl(.62, .1, 0, .01, 0, '#ff9db4', .6).obj('pillow', .3, .22, -.18, .6, -.4, '#86cbe8').obj('pillow', -.28, .22, -.2, .6, .4, '#ffd25a'); for (let i = 0; i < 7; i++) b.sph(.032, Math.sin(-.75 + i * .25) * .6, 1.05 - Math.cos(-.75 + i * .25) * .35 + .1, Math.cos(-.75 + i * .25) * .55, '*#ffe08a'); } },
 };
-export const RAYONS = [['salon', 'Salon'], ['cuisine', 'Cuisine'], ['chambre', 'Chambre'], ['bain', 'Salle de bain'], ['balcon', 'Balcon'], ['deco', 'Déco']];
+Object.assign(MEUBLES, MAISON, DEHORS, THEMES, BIBELOTS);
+for (const d of Object.values(MEUBLES)) d.l ||= 's';
+MEUBLES.etagere.sup = 1; MEUBLES.hotte.sup = 1;
+export const RAYONS = [['salon', 'Salon'], ['cuisine', 'Cuisine'], ['chambre', 'Chambre'], ['bain', 'Salle de bain'], ['balcon', 'Balcon'], ['jardin', 'Jardin'], ['deco', 'Murs et tapis'], ['poser', 'À poser'], ['mer', 'Plage'], ['mont', 'Montagne'], ['ville', 'Ville']];
+// les petits objets quittent l'ancien rayon « Déco » pour « À poser »
+for (const d of Object.values(MEUBLES)) if (d.t === 'deco' && !['m', 't'].includes(d.l)) d.t = 'poser';
 
 const cache = new Map();
 const formes = (k) => { if (!cache.has(k)) { const b = new Atelier(MEUBLES[k].dz); MEUBLES[k].f(b); cache.set(k, { A: b.fin('A'), F: b.fin('F'), G: b.fin('G'), V: b.fin('V') }); } return cache.get(k); };
@@ -145,3 +120,30 @@ export function meuble(k, c) {
 }
 export const teinter = (g, c) => { if (g.abat) { g.abat.color.set(c || MEUBLES[g.userData.k].c); g.abat.emissive.copy(g.abat.color); } else if (g.corps) g.corps.material = clayOf(c || MEUBLES[g.userData.k].c || '#ffffff'); };
 export const allumer = (g, x) => { if (g.lampe) g.lampe.material.emissiveIntensity = x; if (g.abat) g.abat.emissiveIntensity = Math.max(0, x - .5) * 1.6; };
+
+// ── où poser les petits objets : le relief du dessus de chaque meuble, relevé une fois sur sa vraie forme ──
+const reliefs = new Map(), RES = .04;
+function relief(k) {
+  if (reliefs.has(k)) return reliefs.get(k);
+  const d = MEUBLES[k], F = formes(k), mur = d.l === 'm', x0 = -d.w / 2 - .1, z0 = mur ? -.02 : -d.d / 2 - .1, nx = Math.ceil((d.w + .2) / RES), nz = Math.ceil((mur ? d.d + .1 : d.d + .2) / RES), h = new Float32Array(nx * nz).fill(-9);
+  const note = (x, z, y) => { const i = Math.floor((x - x0) / RES), j = Math.floor((z - z0) / RES); if (i >= 0 && j >= 0 && i < nx && j < nz && y > h[i + j * nx]) h[i + j * nx] = y; };
+  for (const g of Object.values(F)) if (g) {
+    const p = g.attributes.position.array, id = g.index.array;
+    for (let t = 0; t < id.length; t += 3) {
+      const a = id[t] * 3, b = id[t + 1] * 3, c = id[t + 2] * 3, ax = p[a], az = p[a + 2], bx = p[b], bz = p[b + 2], cx = p[c], cz = p[c + 2]; note(ax, az, p[a + 1]); note(bx, bz, p[b + 1]); note(cx, cz, p[c + 1]);
+      const s = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(s) < 1e-7) continue;
+      const i0 = Math.floor((Math.min(ax, bx, cx) - x0) / RES), i1 = Math.floor((Math.max(ax, bx, cx) - x0) / RES), j0 = Math.floor((Math.min(az, bz, cz) - z0) / RES), j1 = Math.floor((Math.max(az, bz, cz) - z0) / RES);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const x = x0 + (i + .5) * RES, z = z0 + (j + .5) * RES, u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / s, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / s; if (u >= 0 && v >= 0 && u + v <= 1) note(x, z, u * p[a + 1] + v * p[b + 1] + (1 - u - v) * p[c + 1]); }
+    }
+  }
+  const r = { x0, z0, nx, nz, h }; reliefs.set(k, r); return r;
+}
+/** hauteur (dans le repère du meuble) à laquelle repose un objet de w sur q, centré en x, z ; plat : la surface est-elle régulière ? */
+function dessus(k, x, z, w = .2, q = .2) {
+  const r = relief(k), a = Math.max(.03, w * .33), b = Math.max(.03, q * .33), L = []; let bas = 9;
+  for (let i = Math.max(0, Math.floor((x - a - r.x0) / RES)); i <= Math.min(r.nx - 1, Math.floor((x + a - r.x0) / RES)); i++) for (let j = Math.max(0, Math.floor((z - b - r.z0) / RES)); j <= Math.min(r.nz - 1, Math.floor((z + b - r.z0) / RES)); j++) { const y = r.h[i + j * r.nx]; if (y > -8) L.push(y); bas = Math.min(bas, y); }
+  if (!L.length) return { y: MEUBLES[k].l === 'm' ? 0 : MEUBLES[k].h, plat: false };
+  L.sort((p, n) => p - n); let haut = L.at(-1); const m = L[Math.floor(L.length * .78)]; if (haut - m > .08) haut = m;            // un robinet ou une poignée ne soulève pas l'objet
+  return { y: haut, plat: L.at(-1) - bas < .05 };
+}
+for (const [k, d] of Object.entries(MEUBLES)) d.dessus = (x, z, w, q) => dessus(k, x, z, w, q);

@@ -2,6 +2,7 @@
 // Un raccourci ou une appli de santé ne sait pas chiffrer comme nous : il dépose ici un nombre, un lieu ou un lien,
 // à une adresse secrète tirée au hasard, et l'application vient aussitôt le chercher.
 import { LIEUX, reel, chanson } from './public/js/liens.js';
+import { CONNUES } from './public/js/data/chansons.js';
 
 export const JETON = /^[0-9a-f]{32}$/, DEPOT_MAX = 4 * 1024 * 1024;
 export const TABLES = `
@@ -81,9 +82,9 @@ export function inscrire(db, room, who, jeton) {
   for (const { jeton: j } of db.all('SELECT jeton FROM relais WHERE room=? AND who=?', room, who)) for (const t of ['pas', 'depot', 'relais']) db.run(`DELETE FROM ${t} WHERE jeton=?`, j);
   if (jeton) db.run('INSERT INTO relais VALUES(?,?,?)', jeton, room, who);
 }
-/** réponses des deux petites recherches musicales, avec une panne toujours douce */
+/** réponses des petites recherches musicales, avec une panne toujours douce */
 export async function musique(quoi, url, corps, va = fetch) {
-  try { const r = quoi === 'morceau' ? await morceau(url.searchParams.get('u'), va) : await ecoute(JSON.parse(corps || '{}'), va); return r ? REPONSE(200, JSON.stringify(r), 'application/json') : REPONSE(422); }
+  try { const r = quoi === 'extraits' ? await extraits(url.searchParams, va) : quoi === 'morceau' ? await morceau(url.searchParams.get('u'), va) : await ecoute(JSON.parse(corps || '{}'), va); return r ? REPONSE(200, JSON.stringify(r), 'application/json') : REPONSE(422); }
   catch (e) { console.error('musique :', e.message); return REPONSE(502); }
 }
 
@@ -113,4 +114,12 @@ export async function ecoute({ u, k } = {}, va = fetch) {
   if (!/^[\w-]{2,40}$/.test(u || '') || !/^[0-9a-f]{32}$/i.test(k || '')) return null;
   const a = await va(`https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&limit=1&format=json&user=${u}&api_key=${k}`, { headers: { 'user-agent': 'ADeuxPas/1.0' }, signal: AbortSignal.timeout(6000) });
   return a.json();
+}
+/** extraits de 30 secondes pour le jeu « Devine la chanson » : ceux de notre liste (?i=1,2,3), ou les titres du moment (?top) */
+export async function extraits(q, va = fetch) {
+  const net = async (u) => { try { const a = await va('https://api.deezer.com/' + u, { headers: { 'user-agent': 'ADeuxPas/1.0' }, signal: AbortSignal.timeout(6000) }); return a.ok ? await a.json() : null; } catch { return null; } };
+  const fiche = (d) => d?.id && /^https:\/\/[\w.-]+\.dzcdn\.net\//.test(d.preview || '') ? { id: d.id, a: court(d.artist?.name, 80), t: court(d.title_short || d.title, 90), p: d.preview, c: /^https:\/\/[\w.-]+\.dzcdn\.net\//.test(d.album?.cover_medium || '') ? d.album.cover_medium : '' } : null;
+  if (q.has('top')) { const d = await net('chart/0/tracks?limit=60'), l = (d?.data || []).map(fiche).filter(Boolean); return l.length ? l : null; }
+  const ids = [...new Set((q.get('i') || '').split(',').map(Number))].filter((n) => CONNUES.has(n)).slice(0, 12); if (!ids.length) return null;
+  const l = (await Promise.all(ids.map((n) => net('track/' + n)))).map(fiche).filter(Boolean); return l.length ? l : null;
 }
