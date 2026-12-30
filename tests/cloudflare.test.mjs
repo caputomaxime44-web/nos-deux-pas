@@ -64,3 +64,12 @@ test('notifications : déchiffrables par le téléphone, signées, silencieuses 
     b.w.close(); code = 410; a.dis({ k: 'live', d: 'z', push: 'bisou' }); for (let i = 0; i < 30 && recu.length < 2; i++) await pause(100); assert.equal(recu.length, 2); await pause(200); a.dis({ k: 'live', d: 'z', push: 'bisou' }); await pause(400); assert.equal(recu.length, 2, 'abonnement périmé oublié');
   } finally { await x.fin(); }
 });
+test('rappels à l’heure dite, familles coupées, essai, une seule notification par invitation', async () => {
+  const recu = []; const x = await lancer({ dehors: async (r) => { recu.push(r.url); await r.arrayBuffer(); return new Response('', { status: 201 }); } }); try {
+    const tel = crypto.createECDH('prime256v1'); tel.generateKeys(); const sub = (n) => ({ endpoint: 'https://web.push.apple.com/' + n, keys: { p256dh: tel.getPublicKey('base64url'), auth: crypto.randomBytes(16).toString('base64url') } }), attendre = async (n, ms = 3000) => { for (let i = 0; i < ms / 100 && recu.length < n; i++) await pause(100); return recu.length; };
+    const a = client(x.u, { room: R, who: 'a', create: true }); await a.lis('init'); const b = client(x.u, { room: R, who: 'b' }); await b.lis('init'); b.dis({ k: 'push', sub: sub('b'), non: ['gestes', 'inconnue', 3] }); b.dis({ k: 'essai', d: 0 }); assert.deepEqual((await b.lis('essai')).codes, [201]); assert.equal(recu.length, 1);
+    b.dis({ k: 'vis', v: false }); b.dis({ k: 'live', d: 'z' }); await a.lis('live'); a.dis({ k: 'live', d: 'z', push: 'bisou' }); await pause(400); assert.equal(recu.length, 1, 'famille coupée'); for (let i = 0; i < 4; i++) a.dis({ k: 'live', d: 'z', push: 'jeu' }); assert.equal(await attendre(2), 2); await pause(400); assert.equal(recu.length, 2, 'invitation répétée, une notification'); a.dis({ k: 'live', d: 'z', push: 'jour' }); a.dis({ k: 'live', d: 'z', push: 'constructor' }); await pause(300); assert.equal(recu.length, 2, 'l’autre ne peut pas fabriquer un rappel');
+    const t = Date.now(); b.dis({ k: 'rappels', l: [[t + 1200, 'j1'], [t + 1300, 'message'], ['x', 'j7'], [t - 5, 'j7'], null] }); b.dis({ k: 'live', d: 'z' }); await a.lis('live'); await pause(500); assert.equal(recu.length, 2, 'pas encore l’heure'); assert.equal(await attendre(3, 6000), 3); await pause(500); assert.equal(recu.length, 3, 'une seule fois');
+    b.dis({ k: 'rappels', l: [[Date.now() + 1500, 'jour']] }); b.dis({ k: 'rappels', l: [] }); await pause(2500); assert.equal(recu.length, 3, 'agenda remplacé');
+  } finally { await x.fin(); }
+});

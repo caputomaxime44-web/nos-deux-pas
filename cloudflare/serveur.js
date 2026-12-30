@@ -2,11 +2,9 @@
 // Les fichiers de public/ sont servis par Cloudflare ; tout le reste vit dans un seul objet durable (SQLite).
 import { DurableObject } from 'cloudflare:workers';
 import webpush from 'web-push';
-import { TABLES, DEPOT_MAX, boite, inscrire, musique } from '../relais.js';
+import { TABLES, DEPOT_MAX, FAMILLE, abonnement, boite, echus, frein, inscrire, musique, noter, prochain, veut } from '../relais.js';
 
 const ROOM = /^[0-9a-f]{32}$/, BLOB = /^[0-9a-f]{24}$/, ID = /^[\w:.\-]{1,80}$/, COL = /^[a-z]{2,16}$/;
-const PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
-const PUSH_KINDS = new Set(['message', 'photo', 'vocal', 'bisou', 'jeu', 'lettre', 'dessin', 'question', 'reel', 'musique', 'mot']);
 const MB = 1024 * 1024, PART = MB, HISTORY = 400;
 const SEC = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'" };
 const end = (code, body = null, type = 'text/plain; charset=utf-8') => new Response(body, { status: code, headers: { 'content-type': type, 'cache-control': 'no-store', ...SEC } });
@@ -31,7 +29,7 @@ export default {
 export class Nous extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.max = +env.MAX_ROOMS || 5; this.place = (+env.STORAGE_MB || 4000) * MB; this.debit = new WeakMap();
+    this.max = +env.MAX_ROOMS || 5; this.place = (+env.STORAGE_MB || 4000) * MB; this.debit = new WeakMap(); this.frein = frein();
     // les « ping » des téléphones reçoivent leur réponse sans réveiller l'objet
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"k":"ping"}', '{"k":"pong"}'));
     ctx.storage.sql.exec(`
@@ -95,7 +93,7 @@ export class Nous extends DurableObject {
     const { 0: client, 1: s } = new WebSocketPair();
     this.ctx.acceptWebSocket(s);
     s.serializeAttachment({ room: null, who: null, visible: true, t: Date.now() });
-    if (!await this.ctx.storage.getAlarm()) await this.ctx.storage.setAlarm(Date.now() + 60_000);
+    const t = await this.ctx.storage.getAlarm(), dans = Date.now() + 60_000; if (!t || t > dans) await this.ctx.storage.setAlarm(dans);
     return new Response(null, { status: 101, webSocket: client });
   }
   info(s) { return s.deserializeAttachment() || {}; }
@@ -114,7 +112,14 @@ export class Nous extends DurableObject {
   async alarm() {
     const now = Date.now();
     for (const s of this.ctx.getWebSockets()) if (now - this.signe(s) > 100_000) { this.partir(s); try { s.close(4008); } catch {} }
-    if (this.ctx.getWebSockets().some((s) => s.readyState === 1)) await this.ctx.storage.setAlarm(now + 60_000);
+    for (const x of echus(this.db, now)) if (!this.regarde(x.room, x.who)) this.pousser(x.room, x.who, x.k);
+    await this.reveil(now);
+  }
+
+  /** prochain réveil : dans une minute si quelqu'un est là, sinon au prochain rappel */
+  async reveil(now = Date.now()) {
+    const la = this.ctx.getWebSockets().some((s) => s.readyState === 1), t = prochain(this.db), q = Math.min(la ? now + 60_000 : Infinity, t ? Math.max(t, now + 1000) : Infinity);
+    if (q < Infinity) await this.ctx.storage.setAlarm(q);
   }
 
   hear(s, raw) {
@@ -156,26 +161,34 @@ export class Nous extends DurableObject {
     else if (m.k === 'older') this.send(s, { k: 'older', recs: this.msgs(room, +m.before || 0, 200).map(pack) });
     else if (m.k === 'vis') this.note(s, { visible: !!m.v });
     else if (m.k === 'push') {
-      try { const u = new URL(m.sub.endpoint); if (u.protocol !== 'https:' || !PUSH_HOSTS.test(u.hostname) || !who) return; this.run('INSERT OR REPLACE INTO push VALUES(?,?,?,?)', m.sub.endpoint, room, who, JSON.stringify({ endpoint: m.sub.endpoint, keys: { p256dh: String(m.sub.keys.p256dh), auth: String(m.sub.keys.auth) } })); } catch {}
+      const sub = who && abonnement(m); if (sub) this.run('INSERT OR REPLACE INTO push VALUES(?,?,?,?)', sub.endpoint, room, who, JSON.stringify(sub));
     }
     else if (m.k === 'relais') inscrire(this.db, room, who, m.t);
+    else if (m.k === 'rappels') { noter(this.db, room, who, m.l, now); this.ctx.waitUntil(this.reveil(now)); }
+    else if (m.k === 'essai' && who) this.ctx.waitUntil((async () => { await new Promise((ok) => setTimeout(ok, Math.min(8000, Math.max(0, +m.d || 0)))); this.send(s, { k: 'essai', codes: await this.pousser(room, who, 'essai') }); })());
     else if (m.k === 'unpush') this.run('DELETE FROM push WHERE endpoint=?', String(m.endpoint));
     else if (m.k === 'ping') this.send(s, { k: 'pong' });
   }
   msgs(room, avant, n) { return this.all("SELECT col,id,at,rev,d FROM recs WHERE room=? AND col='msgs' AND d IS NOT NULL AND at<? ORDER BY at DESC LIMIT ?", room, avant, n); }
 
+  regarde(room, qui) { const now = Date.now(); return this.gens(room).some((s) => { const i = this.info(s); return i.who === qui && i.visible && now - this.signe(s) < 45_000; }); }
   notify(room, who, kind) {
-    if (!PUSH_KINDS.has(kind) || !who) return;
-    const autre = who === 'a' ? 'b' : 'a', now = Date.now();
-    if (this.gens(room).some((s) => { const i = this.info(s); return i.who === autre && i.visible && now - this.signe(s) < 45_000; })) return;
+    if (!who || typeof kind !== 'string' || !(kind in FAMILLE) || FAMILLE[kind] === 'rappels') return;
+    const autre = who === 'a' ? 'b' : 'a'; if (this.regarde(room, autre) || !this.frein(room + autre, kind)) return;
+    this.ctx.waitUntil(this.pousser(room, autre, kind));
+  }
+  /** envoie à tous les appareils d'une personne ; rend les réponses des services de notification */
+  pousser(room, qui, kind) {
     const vapidDetails = { subject: this.env.PUSH_CONTACT || 'mailto:contact@example.com', publicKey: this.vapid.publicKey, privateKey: this.vapid.privateKey };
-    for (const { endpoint, sub } of this.all('SELECT endpoint,sub FROM push WHERE room=? AND who=?', room, autre)) this.ctx.waitUntil((async () => {
+    return Promise.all(this.all('SELECT endpoint,sub FROM push WHERE room=? AND who=?', room, qui).map(async ({ endpoint, sub }) => {
       try {
-        const d = webpush.generateRequestDetails(JSON.parse(sub), JSON.stringify({ t: kind }), { vapidDetails, TTL: 86400, urgency: 'high' });
+        const { non, ...cible } = JSON.parse(sub); if (!veut({ non }, kind)) return 0;
+        const d = webpush.generateRequestDetails(cible, JSON.stringify({ t: kind }), { vapidDetails, TTL: 86400, urgency: 'high' });
         const r = await fetch(d.endpoint, { method: d.method, headers: d.headers, body: d.body });
         if (r.status === 404 || r.status === 410) this.run('DELETE FROM push WHERE endpoint=?', endpoint);
         else if (!r.ok) console.error('notification refusée :', r.status);
-      } catch (e) { console.error('notification :', e.message); }
-    })());
+        return r.status;
+      } catch (e) { console.error('notification :', e.message); return 500; }
+    }));
   }
 }

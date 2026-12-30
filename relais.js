@@ -8,7 +8,8 @@ export const JETON = /^[0-9a-f]{32}$/, DEPOT_MAX = 4 * 1024 * 1024;
 export const TABLES = `
   CREATE TABLE IF NOT EXISTS relais(jeton TEXT PRIMARY KEY, room TEXT, who TEXT) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS pas(jeton TEXT, jour TEXT, src TEXT, cle TEXT, n INTEGER, PRIMARY KEY(jeton,jour,src,cle)) WITHOUT ROWID;
-  CREATE TABLE IF NOT EXISTS depot(jeton TEXT, id TEXT, v TEXT, t INTEGER, PRIMARY KEY(jeton,id)) WITHOUT ROWID;`;
+  CREATE TABLE IF NOT EXISTS depot(jeton TEXT, id TEXT, v TEXT, t INTEGER, PRIMARY KEY(jeton,id)) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS rappels(room TEXT, who TEXT, at INTEGER, k TEXT, PRIMARY KEY(room,who,at,k)) WITHOUT ROWID;`;
 
 /** jour du calendrier (AAAA-MM-JJ) d'un instant, dans un fuseau */
 export function jourDe(ms, tz) {
@@ -125,3 +126,25 @@ export async function extraits(q, va = fetch) {
   const vus = new Map(); for (let essai = 0; essai < 4; essai++) { const reste = ids.filter((n) => !vus.has(n)); if (!reste.length || vus.size >= 9) break; if (essai) await new Promise((r) => setTimeout(r, 500 * essai)); for (const [i, d] of (await Promise.all(reste.map((n) => net('track/' + n)))).entries()) if (d?.id) vus.set(reste[i], fiche(d)); }
   const l = ids.map((n) => vus.get(n)).filter(Boolean); return l.length ? l : null;
 }
+
+// ── notifications : le serveur ne connaît que leur genre, jamais leur contenu ──
+/** genre de notification et famille que chacun peut couper */
+export const FAMILLE = Object.assign(Object.create(null), { message: 'mots', photo: 'mots', vocal: 'mots', lettre: 'mots', bisou: 'gestes', jeu: 'jeux', dessin: 'jeux', mot: 'jeux', question: 'jeux', reel: 'partage', musique: 'partage', j30: 'rappels', j7: 'rappels', j1: 'rappels', j0: 'rappels', fete1: 'rappels', fete: 'rappels', jour: 'rappels', animal: 'rappels' });
+export const PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
+const FAMILLES = new Set(Object.values(FAMILLE));
+/** abonnement d'un téléphone, vérifié, avec les familles qu'il ne veut pas */
+export function abonnement(m) {
+  try { const u = new URL(m.sub.endpoint); if (u.protocol !== 'https:' || !PUSH_HOSTS.test(u.hostname)) return null; return { endpoint: m.sub.endpoint, keys: { p256dh: String(m.sub.keys.p256dh), auth: String(m.sub.keys.auth) }, non: Array.isArray(m.non) ? m.non.filter((x) => FAMILLES.has(x)).slice(0, 8) : [] }; } catch { return null; }
+}
+export const veut = (sub, k) => !(sub.non || []).includes(FAMILLE[k]);
+/** une invitation est répétée toutes les trois secondes tant qu'on attend : une seule notification suffit */
+export function frein(vus = new Map()) { return (cle, k, now = Date.now()) => { if (k !== 'jeu') return true; const t = vus.get(cle) || 0; if (now - t < 45_000) return false; vus.set(cle, now); return true; }; }
+/** les rendez-vous d'une personne, calculés par son téléphone : [[instant, genre], …] ; remplace les précédents */
+export function noter(db, room, who, l, now = Date.now()) {
+  if (!room || (who !== 'a' && who !== 'b') || !Array.isArray(l)) return;
+  const bons = l.slice(0, 40).filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && x[0] > now && x[0] < now + 400 * 864e5 && FAMILLE[x[1]] === 'rappels').map(([t, k]) => [Math.round(t), k]);
+  db.tx(() => { db.run('DELETE FROM rappels WHERE room=? AND who=?', room, who); for (const [t, k] of bons) db.run('INSERT OR REPLACE INTO rappels VALUES(?,?,?,?)', room, who, t, k); });
+}
+export const prochain = (db) => db.all('SELECT min(at) t FROM rappels')[0]?.t || 0;
+/** les rappels arrivés à l'heure ; ceux ratés depuis plus de six heures sont oubliés */
+export function echus(db, now = Date.now()) { const l = db.all('SELECT room, who, at, k FROM rappels WHERE at<=? ORDER BY at', now); if (l.length) db.run('DELETE FROM rappels WHERE at<=?', now); return l.filter((r) => r.at > now - 6 * 3600e3); }

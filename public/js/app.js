@@ -11,6 +11,8 @@ import { messages } from './views/messages.js';
 import { animal } from './views/animal.js';
 import { jeux } from './views/jeux.js';
 import { nous } from './views/nous.js';
+import * as fond from './fond.js';
+import * as notifs from './notifs.js';
 
 const TABS = [['accueil', 'Accueil', 'maison', accueil], ['messages', 'Messages', 'bulle', messages], ['animal', 'Animal', 'patte', animal], ['jeux', 'Jeux', 'manette', jeux], ['nous', 'Nous', 'album', nous]];
 
@@ -96,9 +98,9 @@ export function loaded() { const c = $('#chargement'); if (!c) return; c.style.o
 
 async function boot() {
   self.adpPret = true;                                             // tout le code est chargé : voir index.html
-  const store = app.store = await arrive(app);
+  fond.debut(); const store = app.store = await arrive(app);
   build(); loaded();
-  if (store.kind === 'serveur') { if (self.Notification?.permission === 'granted' && store.canPush()) store.askPush().catch(() => {}); }
+  fond.suivre(app); notifs.suivre(app);
 }
 if ('serviceWorker' in navigator && !self.claude && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 navigator.serviceWorker?.addEventListener?.('message', (e) => { if (e.data?.go && app.views[e.data.go]) app.go(e.data.go); });

@@ -99,6 +99,7 @@ export class WsStore extends Store {
       case 'on': this.setOnline(m.who.includes(this.other) && !!this.me, true); break;
       case 'relais': this.hear('relais', m.who); break;                 // un téléphone a déposé ses pas, son lieu ou un reel
       case 'live': { const d = this.unsealJ(m.d); if (d && d.w !== this.me) this.hear(d.p, d.v); break; }
+      case 'essai': this.hear('essai', m.codes); break;
       case 'older': m.recs.forEach((r) => this.store(r)); this.olderOk?.(m.recs.length); break;
     }
   }
@@ -129,14 +130,18 @@ export class WsStore extends Store {
 
   // ── notifications ──
   canPush() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && isSecureContext; }
-  async askPush() {
+  /** non : les familles à ne pas envoyer. À appeler dans un toucher la première fois. */
+  async askPush(non = []) {
     if (await Notification.requestPermission() !== 'granted') return false;
     const { push } = await (await fetch('/api/ping')).json(), reg = await navigator.serviceWorker.ready;
     const key = Uint8Array.from(atob(push.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-    this.raw({ k: 'push', sub: sub.toJSON() });
+    let sub = await reg.pushManager.getSubscription(); const k = sub?.options?.applicationServerKey;
+    if (k && String(new Uint8Array(k)) !== String(key)) { await sub.unsubscribe(); sub = null; }   // inscrit avec une ancienne clé : plus rien n'arriverait
+    sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const m = { k: 'push', sub: sub.toJSON(), non }; if (!this.raw(m)) { const off = this.on('pret', () => { off(); this.raw(m); }); }
     return true;
   }
-  async wipe() { this.gone = true; this.ws?.close(); await idb.clear('recs', this.pre); await idb.clear('out', this.pre); mem.set('rev:' + this.pre, null); mem.set('me:' + this.pre, null); }
+  async stopPush() { try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) { this.raw({ k: 'unpush', endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch {} }
+  async wipe() { await this.stopPush(); caches?.delete('adp-1').catch(() => {}); mem.set('fond', null); this.gone = true; this.ws?.close(); await idb.clear('recs', this.pre); await idb.clear('out', this.pre); mem.set('rev:' + this.pre, null); mem.set('me:' + this.pre, null); }
   close() { this.gone = true; this.ws?.close(); }
 }

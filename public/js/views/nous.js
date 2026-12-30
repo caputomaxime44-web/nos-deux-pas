@@ -7,12 +7,14 @@ import { upcoming, dateRow } from './accueil.js';
 import { shrink, photoView } from './messages.js';
 import { profileForm, datesForm, inviteBlock } from './arrivee.js';
 import { sticker } from '../three/portraits.js';
+import * as notifs from '../notifs.js';
+import * as fond from '../fond.js';
 
 export function nous(app, el) {
   const s = app.store, T = [['dates', 'Dates'], ['album', 'Album'], ['lettres', 'Lettres'], ['envies', 'Envies'], ['reglages', 'Réglages']];
   let tab = 'dates', visible = false;
-  el.innerHTML = `<div class="defile"><div class="page" style="max-width:820px"><h1>Nous</h1><div class="onglets" role="tablist">${T.map(([k, t]) => `<button role="tab" data-t="${k}">${t}</button>`).join('')}</div><div data-corps class="col" style="gap:16px"></div></div></div>`;
-  const box = $('[data-corps]', el);
+  el.innerHTML = `<div class="defile"><div class="page" style="max-width:820px"><div class="row"><h1 class="grow">Nous</h1><button class="ib rond-b" data-fondh aria-label="Couleurs et fond">${ic('palette')}</button></div><div class="onglets" role="tablist">${T.map(([k, t]) => `<button role="tab" data-t="${k}">${t}</button>`).join('')}</div><div data-corps class="col" style="gap:16px"></div></div></div>`;
+  const box = $('[data-corps]', el); $('[data-fondh]', el).onclick = () => fond.reglages(app);
   const empty = (st, t, p) => { const v = h(`<div class="vide card"><img alt=""><h2>${t}</h2><p class="dim">${p}</p></div>`); sticker(st, app.look(s.me), app.look(s.other)).then((u) => { $('img', v).src = u; }); return v; };
   const V = {
     dates() {
@@ -45,14 +47,14 @@ export function nous(app, el) {
       return e;
     },
     reglages() {
-      const p = app.me, e = h(`<div class="col" style="gap:16px"><div class="card"><button class="ligne" data-prof>${ic('crayon')}<span class="grow">Mon profil et mon personnage</span></button><button class="ligne" data-son role="switch" aria-checked="${!isMuted()}">${ic('son')}<span class="grow">Sons</span><span class="inter"></span></button>${s.canPush?.() ? `<button class="ligne" data-notif>${ic('cloche')}<span class="grow">${self.Notification?.permission === 'granted' ? 'Notifications activées' : 'Activer les notifications'}</span></button>` : ''}<button class="ligne" data-auto>${ic('chaussure')}<span class="grow">Pas, endroits et musique</span></button><button class="ligne" data-exp>${ic('copie')}<span class="grow">Copier une sauvegarde des textes</span></button></div></div>`);
+      const p = app.me, e = h(`<div class="col" style="gap:16px"><div class="card"><button class="ligne" data-prof>${ic('crayon')}<span class="grow">Mon profil et mon personnage</span></button><button class="ligne" data-son role="switch" aria-checked="${!isMuted()}">${ic('son')}<span class="grow">Sons</span><span class="inter"></span></button><button class="ligne" data-fond>${ic('palette')}<span class="grow">Couleurs et fond</span></button>${s.kind === 'serveur' ? `<button class="ligne" data-notif>${ic('cloche')}<span class="grow">Notifications</span><span class="dim sm">${{ oui: 'activées', refus: 'bloquées' }[notifs.etat(s)] || 'coupées'}</span></button>` : ''}<button class="ligne" data-auto>${ic('chaussure')}<span class="grow">Pas, endroits et musique</span></button><button class="ligne" data-exp>${ic('copie')}<span class="grow">Copier une sauvegarde des textes</span></button></div></div>`);
       const inv = h(`<div class="card col"><h2>${app.partner ? 'Votre espace' : 'Inviter ta moitié'}</h2></div>`); inv.append(inviteBlock(s)); e.append(inv);
       if (s.kind === 'local') { const b = h(`<button class="b n full">Passer du côté de ${esc(app.partner?.name || 'ta moitié')}</button>`); b.onclick = () => { s.setMe(s.other); location.reload(); }; inv.append(b); }
       if (s.kind === 'serveur') { const b = h(`<div class="card"><button class="ligne" data-out style="color:var(--rosetxt)">${ic('sortir')}Se déconnecter de cet appareil</button></div>`); $('button', b).onclick = async () => { if (await ask('Se déconnecter ?', 'Garde bien votre code : c’est le seul moyen de revenir.', 'Se déconnecter')) { await s.wipe(); mem.set('code', null); location.hash = ''; location.reload(); } }; e.append(b); }
-      e.append(h(`<p class="dim sm c">${{ serveur: 'Vos messages et photos sont chiffrés sur vos appareils. Le serveur voit seulement qui est en ligne et quand vous écrivez, plus ce que tes raccourcis y déposent si tu en crées.', claude: 'Vos données sont gardées par cette page claude.ai, visibles par toi et les personnes invitées.', local: 'Tout reste sur cet appareil.' }[s.kind]}</p>`));
+      e.append(h(`<p class="dim sm c">${{ serveur: 'Vos messages et photos sont chiffrés sur vos appareils. Le serveur voit seulement qui est en ligne et quand vous écrivez, l’heure de tes rappels, et ce que tes raccourcis y déposent si tu en crées.', claude: 'Vos données sont gardées par cette page claude.ai, visibles par toi et les personnes invitées.', local: 'Tout reste sur cet appareil.' }[s.kind]}</p>`));
       $('[data-prof]', e).onclick = () => { let f; const w = sheet('<h2>Mon profil</h2>', { onclose: () => f.done() }); f = profileForm(w.el, p, s.me); w.el.append(h('<p class="err" role="alert"></p>'), h('<button class="b full" data-ok>Enregistrer</button>')); f.mount(); $('[data-ok]', w.el).onclick = () => { const r = f.read(); if (r.err) { $('.err', w.el).textContent = r.err; return; } s.patch('people', s.me, r.v); w.close(); sfx('bien'); }; };
       $('[data-son]', e).onclick = (ev) => { setMuted(!isMuted()); ev.currentTarget.setAttribute('aria-checked', !isMuted()); sfx('pop'); };
-      const n = $('[data-notif]', e); if (n) n.onclick = async () => { const ok = await s.askPush().catch(() => false); toast(ok ? 'C’est activé sur cet appareil.' : 'Impossible ici. Sur iPhone, ajoute d’abord l’application à l’écran d’accueil.'); draw(); };
+      const n = $('[data-notif]', e); if (n) n.onclick = () => notifs.reglages(app); $('[data-fond]', e).onclick = () => fond.reglages(app);
       $('[data-auto]', e).onclick = () => app.jour.reglages();
       $('[data-exp]', e).onclick = async () => { const t = s.all('msgs').filter((m) => m.text).map((m) => `[${new Date(m.t).toLocaleString('fr-FR')}] ${app.name(m.by)} : ${m.text}`).join('\n'); try { await navigator.clipboard.writeText(t || 'Aucun message.'); toast('Sauvegarde copiée, colle-la où tu veux.'); } catch { toast('Copie impossible ici.'); } };
       return e;

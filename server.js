@@ -9,14 +9,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import webpush from 'web-push';
-import { TABLES, DEPOT_MAX, boite, inscrire, musique } from './relais.js';
+import { TABLES, DEPOT_MAX, boite, inscrire, musique, FAMILLE, abonnement, echus, frein, noter, veut } from './relais.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.join(HERE, 'public');
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webmanifest: 'application/manifest+json', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2', ico: 'image/x-icon' };
 const ROOM = /^[0-9a-f]{32}$/, ID = /^[\w:.\-]{1,80}$/, COL = /^[a-z]{2,16}$/;
-const PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
-const PUSH_KINDS = new Set(['message', 'photo', 'vocal', 'bisou', 'jeu', 'lettre', 'dessin', 'question', 'reel', 'musique', 'mot']);
 const MB = 1024 * 1024;
 
 export function createServer({ dataDir = process.env.DATA_DIR || path.join(HERE, 'data'), maxRooms = +process.env.MAX_ROOMS || 500, roomMb = +process.env.ROOM_MB || 2000, history = 400 } = {}) {
@@ -39,21 +37,24 @@ export function createServer({ dataDir = process.env.DATA_DIR || path.join(HERE,
     firstOthers: q("SELECT col,id,at,rev,d FROM recs WHERE room=? AND col<>'msgs' AND d IS NOT NULL"),
     msgs: q("SELECT col,id,at,rev,d FROM recs WHERE room=? AND col='msgs' AND d IS NOT NULL AND at<? ORDER BY at DESC LIMIT ?"),
     blobAdd: q('INSERT INTO blobs VALUES(?,?,?,?)'), blob: q('SELECT size FROM blobs WHERE room=? AND id=?'), blobSum: q('SELECT coalesce(sum(size),0) n FROM blobs WHERE room=?'), blobDel: q('DELETE FROM blobs WHERE room=? AND id=?'),
-    pushAdd: q('INSERT OR REPLACE INTO push VALUES(?,?,?,?)'), pushDel: q('DELETE FROM push WHERE endpoint=?'), pushTo: q('SELECT endpoint,sub FROM push WHERE room=? AND who<>?'),
+    pushAdd: q('INSERT OR REPLACE INTO push VALUES(?,?,?,?)'), pushDel: q('DELETE FROM push WHERE endpoint=?'), pushTo: q('SELECT endpoint,sub FROM push WHERE room=? AND who=?'),
     meta: q('SELECT v FROM meta WHERE k=?'), setMeta: q('INSERT OR REPLACE INTO meta VALUES(?,?)'),
   };
   let vapid = Q.meta.get('vapid')?.v;
   if (vapid) vapid = JSON.parse(vapid); else { vapid = webpush.generateVAPIDKeys(); Q.setMeta.run('vapid', JSON.stringify(vapid)); }
   const contact = process.env.PUSH_CONTACT || 'mailto:contact@example.com';
 
+  const passe = frein(), regarde = (room, qui) => [...(rooms.get(room) || [])].some((s) => s.visible && s.who === qui);
   function notify(room, who, kind) {
-    const watching = new Set([...(rooms.get(room) || [])].filter((s) => s.visible).map((s) => s.who));
-    if (watching.has(who === 'a' ? 'b' : 'a')) return;
-    for (const { endpoint, sub } of Q.pushTo.all(room, who)) {
-      webpush.sendNotification(JSON.parse(sub), JSON.stringify({ t: kind }), { vapidDetails: { subject: contact, publicKey: vapid.publicKey, privateKey: vapid.privateKey }, TTL: 86400, urgency: 'high' })
-        .catch((e) => { if (e.statusCode === 404 || e.statusCode === 410) Q.pushDel.run(endpoint); });
-    }
+    if (!who || typeof kind !== 'string' || !(kind in FAMILLE) || FAMILLE[kind] === 'rappels') return;
+    const autre = who === 'a' ? 'b' : 'a'; if (!regarde(room, autre) && passe(room + autre, kind)) pousser(room, autre, kind);
   }
+  /** envoie à tous les appareils d'une personne ; rend les réponses des services de notification */
+  const pousser = (room, qui, kind) => Promise.all(Q.pushTo.all(room, qui).map(async ({ endpoint, sub }) => {
+    const { non, ...cible } = JSON.parse(sub); if (!veut({ non }, kind)) return 0;
+    try { return (await webpush.sendNotification(cible, JSON.stringify({ t: kind }), { vapidDetails: { subject: contact, publicKey: vapid.publicKey, privateKey: vapid.privateKey }, TTL: 86400, urgency: 'high' })).statusCode; }
+    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) Q.pushDel.run(endpoint); return e.statusCode || 500; }
+  }));
 
   // ── fichiers ──
   const zipped = new Map();
@@ -78,7 +79,7 @@ export function createServer({ dataDir = process.env.DATA_DIR || path.join(HERE,
   const SEC = {
     'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
     'permissions-policy': 'camera=(self), microphone=(self), geolocation=(self)',
-    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lastfm.freetls.fastly.net https://*.dzcdn.net; media-src 'self' data: blob: https://*.dzcdn.net; font-src 'self'; connect-src 'self' ws: wss: https://ws.audioscrobbler.com https://*.dzcdn.net; frame-src https://www.instagram.com https://open.spotify.com https://widget.deezer.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lastfm.freetls.fastly.net https://*.dzcdn.net; media-src 'self' data: blob: https://*.dzcdn.net; font-src 'self'; connect-src 'self' ws: wss: https://ws.audioscrobbler.com https://*.dzcdn.net blob:; frame-src https://www.instagram.com https://open.spotify.com https://widget.deezer.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
   };
   const end = (res, code, body = '', type = 'text/plain; charset=utf-8') => { if (!res.headersSent) res.writeHead(code, { 'content-type': type, ...SEC }); res.end(body); };
   const known = (room) => ROOM.test(room) && Q.room.get(room);
@@ -170,22 +171,25 @@ export function createServer({ dataDir = process.env.DATA_DIR || path.join(HERE,
         Q.put.run(s.room, m.col, m.id, at, rev, m.d);
         cast(s.room, { k: 'rec', r: [m.col, m.id, at, rev, m.d] }, s);
         send(s, { k: 'ack', n: m.n, at, rev });
-        if (PUSH_KINDS.has(m.push) && s.who) notify(s.room, s.who, m.push);
+        notify(s.room, s.who, m.push);
       }
-      else if (m.k === 'live') { if (typeof m.d === 'string' && m.d.length < 60_000) cast(s.room, { k: 'live', d: m.d }, s); if (PUSH_KINDS.has(m.push) && s.who) notify(s.room, s.who, m.push); }
+      else if (m.k === 'live') { if (typeof m.d === 'string' && m.d.length < 60_000) cast(s.room, { k: 'live', d: m.d }, s); notify(s.room, s.who, m.push); }
       else if (m.k === 'older') send(s, { k: 'older', recs: Q.msgs.all(s.room, +m.before || 0, 200).map(pack) });
       else if (m.k === 'vis') s.visible = !!m.v;
       else if (m.k === 'push') {
-        try { const u = new URL(m.sub.endpoint); if (u.protocol !== 'https:' || !PUSH_HOSTS.test(u.hostname) || !s.who) return; Q.pushAdd.run(m.sub.endpoint, s.room, s.who, JSON.stringify({ endpoint: m.sub.endpoint, keys: { p256dh: String(m.sub.keys.p256dh), auth: String(m.sub.keys.auth) } })); } catch {}
+        const sub = s.who && abonnement(m); if (sub) Q.pushAdd.run(sub.endpoint, s.room, s.who, JSON.stringify(sub));
       }
       else if (m.k === 'relais') inscrire(petit, s.room, s.who, m.t);
+      else if (m.k === 'rappels') noter(petit, s.room, s.who, m.l, now);
+      else if (m.k === 'essai' && s.who) setTimeout(async () => send(s, { k: 'essai', codes: await pousser(s.room, s.who, 'essai') }), Math.min(8000, Math.max(0, +m.d || 0)));
       else if (m.k === 'unpush') Q.pushDel.run(String(m.endpoint));
       else if (m.k === 'ping') send(s, { k: 'pong' });
     }
     s.on('close', () => { const r = rooms.get(s.room); if (!r) return; r.delete(s); if (!r.size) rooms.delete(s.room); else cast(s.room, { k: 'on', who: online(s.room) }); });
   });
   const beat = setInterval(() => { for (const s of wss.clients) { if (!s.alive) { s.terminate(); continue; } s.alive = false; s.ping(); } }, 25_000);
-  server.on('close', () => { clearInterval(beat); db.close(); });
+  const horloge = setInterval(() => { for (const x of echus(petit)) if (!regarde(x.room, x.who)) pousser(x.room, x.who, x.k); }, 30_000);
+  server.on('close', () => { clearInterval(beat); clearInterval(horloge); db.close(); });
   server.stop = () => new Promise((ok) => { for (const s of wss.clients) s.terminate(); wss.close(); server.closeAllConnections?.(); server.close(ok); });
   return server;
 }

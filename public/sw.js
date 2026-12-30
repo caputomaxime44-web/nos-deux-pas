@@ -12,11 +12,23 @@ self.addEventListener('fetch', (e) => {
     catch { return (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await c.match('./')) || Response.error(); }
   })());
 });
-const T = { message: ['Nouveau message', 'Tu as reçu un mot doux.', 'messages'], photo: ['Nouvelle photo', 'Une photo t’attend.', 'messages'], vocal: ['Message vocal', 'Sa voix t’attend.', 'messages'], bisou: ['On pense à toi', 'Tu as reçu un geste tendre.', 'accueil'], jeu: ['Une partie ?', 'Ta moitié t’invite à jouer.', 'jeux'], lettre: ['Une lettre', 'Une nouvelle lettre est arrivée.', 'nous'], dessin: ['Un dessin', 'Un dessin à deviner t’attend.', 'jeux'], question: ['Question du jour', 'Ta moitié a répondu, à toi !', 'accueil'], reel: ['Un reel pour toi', 'Ta moitié a trouvé une pépite.', 'accueil'], musique: ['Un morceau pour toi', 'Ta moitié veut te faire écouter ça.', 'accueil'], mot: ['Mot du jour', 'Ta moitié a joué, à toi !', 'jeux'] };
+const G = (n, t) => n ? `${n} ${t}` : `Ta moitié ${t}`;
+const T = {
+  message: (n) => [n || 'Nouveau message', 't’a écrit un petit mot', 'messages'], photo: (n) => [n || 'Nouvelle photo', 't’a envoyé une photo', 'messages'], vocal: (n) => [n || 'Message vocal', 't’a laissé un vocal', 'messages'], lettre: (n) => ['Une lettre scellée', G(n, 't’a écrit une lettre'), 'nous'],
+  bisou: (n) => ['Un geste tendre', G(n, 'pense à toi en ce moment'), 'accueil'], jeu: (n) => ['On joue ?', G(n, 't’attend pour une partie'), 'jeux'], dessin: (n) => ['Un dessin à deviner', G(n, 't’a fait un dessin'), 'jeux'], mot: (n) => ['Mot du jour', G(n, 'a joué, à toi !'), 'jeux'], question: (n) => ['Question du jour', G(n, 'a répondu, à toi !'), 'accueil'],
+  reel: (n) => ['Un reel pour toi', G(n, 'a trouvé une pépite'), 'accueil'], musique: (n) => ['Un morceau pour toi', G(n, 'veut te faire écouter ça'), 'accueil'],
+  j30: (n) => ['Plus qu’un mois', n ? `Dans 30 jours, tu retrouves ${n}` : 'Vos retrouvailles approchent', 'accueil'], j7: (n) => ['Plus que 7 jours !', n ? `Bientôt dans les bras de ${n}` : 'Vos retrouvailles approchent', 'accueil'], j1: (n) => ['C’est demain !', n ? `Demain, tu retrouves ${n}` : 'Vos retrouvailles sont demain', 'accueil'], j0: (n) => ['C’est le grand jour !', n ? `Aujourd’hui, tu retrouves ${n}` : 'Vous vous retrouvez aujourd’hui', 'accueil'],
+  fete1: () => ['Une date à fêter demain', 'Regarde vite laquelle, et prépare un petit mot', 'nous'], fete: () => ['C’est jour de fête !', 'Une de vos dates importantes, c’est aujourd’hui', 'nous'], jour: () => ['Votre moment du jour', 'La question et le mot du jour vous attendent', 'accueil'], animal: () => ['Ton compagnon t’appelle', 'Il a un petit creux, ou très envie de jouer', 'animal'],
+  essai: () => ['Ça marche !', 'Tu recevras les petits mots de ta moitié ici', 'accueil'],
+};
+const nom = async () => { try { return await (await (await caches.open(V)).match('./nom-autre'))?.text() || ''; } catch { return ''; } };
 self.addEventListener('push', (e) => {
   let k = 'message'; try { k = e.data.json().t; } catch {}
-  const [title, body, go] = T[k] || T.message;
-  e.waitUntil(self.registration.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: k, renotify: true, data: { go } }));
+  e.waitUntil((async () => {
+    const [title, b, go] = (T[k] || T.message)(await nom()), body = b[0].toUpperCase() + b.slice(1);
+    await self.registration.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: k, renotify: true, data: { go } });
+    try { await self.navigator.setAppBadge?.((await self.registration.getNotifications()).length || 1); } catch {}
+  })());
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close(); const go = e.notification.data?.go || 'accueil';

@@ -1,0 +1,7 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import vm from 'node:vm'; import { FAMILLE } from '../relais.js';
+test('chaque genre de notification a son texte, avec ou sans prénom', async () => {
+  for (const nom of ['Sam', '']) { const H = {}, vues = []; const self = { addEventListener: (k, f) => { H[k] = f; }, registration: { showNotification: async (t, o) => { vues.push([t, o.body, o.data.go, o.tag]); }, getNotifications: async () => [1] }, navigator: {} };
+    vm.runInNewContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), { self, caches: { open: async () => ({ match: async () => nom ? { text: async () => nom } : undefined }) }, clients: {}, URL, location: {} });
+    for (const t of [...Object.keys(FAMILLE), 'essai', 'inconnu']) { let p; H.push({ data: { json: () => ({ t }) }, waitUntil: (x) => { p = x; } }); await p; const v = vues.at(-1); assert.equal(v[3], t); assert.ok(v[0].length > 2 && v[1].length > 8 && !/undefined|null/.test(v.join()), v.join()); assert.match(v[1], /^\p{Lu}/u); assert.ok(['accueil', 'messages', 'animal', 'jeux', 'nous'].includes(v[2])); if (t === 'message') assert.equal(v[0], nom || 'Nouveau message'); if (!['message', 'essai', 'inconnu'].includes(t)) assert.notEqual(v[1], 'T’a écrit un petit mot', t); }
+    let p; H.push({ waitUntil: (x) => { p = x; } }); await p; assert.equal(vues.at(-1)[3], 'message', 'sans contenu lisible'); }
+});

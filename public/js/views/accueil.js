@@ -10,6 +10,7 @@ import questions from '../data/questions.js';
 import { petStatus } from '../pet-life.js';
 import { ou } from '../jour.js';
 import { Jour } from './jour.js';
+import { invite } from '../notifs.js';
 
 export const MOODS = [['', 'Normal', 'repos', 'calme'], ['joie', 'De bonne humeur', 'coucou', 'joie'], ['amour', 'Le coeur léger', 'coeur', 'amour'], ['fatigue', 'Fatigué', 'dodo', 'dodo'], ['triste', 'Un peu triste', 'triste', 'triste'], ['fache', 'Grognon', 'boude', 'fache'], ['fete', 'Envie de danser', 'danse', 'clin'], ['boulot', 'Très occupé', 'pense', 'malin']];
 /** toutes les dates importantes, triées par proximité */
@@ -26,7 +27,7 @@ export function accueil(app, el) {
   const s = app.store;
   el.innerHTML = `<div class="scene ciel"><div class="qui g"><b><span class="pt oui"></span><span data-n0></span><span class="lieui" data-i></span></b><span data-l0></span></div><div class="qui d"><b><span class="lieui" data-i></span><span data-n1></span><span class="pt" data-pt></span></b><span data-l1></span></div><div class="dist" data-dist></div>
     <div class="gestes"><button data-g="bisou">${ic('coeur')}Bisou</button><button data-g="calin">${ic('bras')}Câlin</button><button data-g="pense">${ic('etoile')}Pensée</button></div></div>
-    <div class="feuille"><div data-inv></div><div data-compte></div><div class="duo" data-duo></div><div class="jr" data-jour><div data-ici></div><div data-pasj></div><div data-reelj></div><div data-musj></div></div><div data-q></div><button class="card row" data-pet style="text-align:left"></button><div class="card" data-dates></div></div>`;
+    <div class="feuille"><div data-inv></div><div data-notif></div><div data-compte></div><div class="duo" data-duo></div><div class="jr" data-jour><div data-ici></div><div data-pasj></div><div data-reelj></div><div data-musj></div></div><div data-q></div><button class="card row" data-pet style="text-align:left"></button><div class="card" data-dates></div></div>`;
   const host = $('.scene', el); let globe, timer, pins, dragging; const jour = app.jour = new Jour(app);
 
   function paint() {
@@ -48,6 +49,7 @@ export function accueil(app, el) {
     const d = p?.city && me.city ? km(me.city, p.city) : null;
     put($('[data-dist]', el), !p || c.together ? '' : d < 3 ? 'Même ville' : `${Math.round(d).toLocaleString('fr-FR')} km<small>entre vous deux</small>`);
     const inv = $('[data-inv]', el); if (!p && !inv.firstChild) { const b = h('<div class="card col"><h2>Il manque quelqu’un</h2></div>'); b.append(inviteBlock(s)); inv.append(b); } else if (p) inv.replaceChildren();
+    invite(app, $('[data-notif]', el));
     // les compteurs
     const today = iso(), apart = c.apart ? days(c.apart, today) : null, tog = c.since ? days(c.since, today) : null;
     put($('[data-duo]', el), `<div class="card"><p class="sm dim">Ensemble depuis</p><p class="t num">${tog == null ? '?' : tog.toLocaleString('fr-FR') + ' j'}</p><p class="sm">${c.since ? esc(since(c.since)) || 'depuis aujourd’hui' : '<button class="lien" data-ed>Ajouter la date</button>'}</p></div>
