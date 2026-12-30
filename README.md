@@ -1,6 +1,6 @@
 # À deux pas
 
-La petite application des couples à distance : messages, photos, distance, retrouvailles, un animal élevé à deux et onze jeux à partager, dont vos trois maisons de rêve. En 3D, sur téléphone et ordinateur.
+La petite application des couples à distance : messages, photos, distance, retrouvailles, un animal élevé à deux et douze jeux à partager, dont vos trois maisons de rêve. En 3D, sur téléphone et ordinateur.
 
 ## Ce qu'il y a dedans
 
@@ -8,8 +8,9 @@ La petite application des couples à distance : messages, photos, distance, retr
 - **Votre journée** (sur l'accueil) : l'endroit où est chacun, avec l'accessoire dans les mains du personnage (haltères à la salle, tasse au café…), les pas de chacun et leur objectif, les reels du jour, et ce que chacun écoute.
 - **Messages** : texte, photos, vocaux, autocollants avec vos têtes, réactions, réponses.
 - **Animal** : un compagnon à nourrir, laver, câliner, faire jouer et habiller. Vous gagnez des cœurs en vous en occupant tous les deux.
-- **Jeux** : blocs en folie, les paires (avec vos photos si vous voulez), le grand quiz (256 questions en onze thèmes), l'escape game, devine la chanson (extraits de 30 secondes de Deezer), bataille de neige, minigolf, luge, crêperie à deux, dessine et devine. En direct ensemble ou, si l'autre dort, contre un robot (pour le dessin : laisse-lui un dessin à deviner).
+- **Jeux** : blocs en folie, les paires (avec vos photos si vous voulez), le grand quiz (256 questions en onze thèmes), l'escape game, où sommes-nous, devine la chanson (extraits de 30 secondes de Deezer), bataille de neige, minigolf, luge, crêperie à deux, dessine et devine. En direct ensemble ou, si l'autre dort, contre un robot (pour le dessin : laisse-lui un dessin à deviner).
 - **Escape game** (dans Jeux) : six salles à fouiller en 3D (manoir du sorcier, station spatiale, pyramide, sous-marin, chocolaterie, train de nuit), trente énigmes dont les codes changent à chaque partie. À deux, chacun ne voit que la moitié de certains indices, et il faut parfois agir en même temps. Une partie interrompue se reprend où elle en était. Jouable seul aussi.
+- **Où sommes-nous ?** (dans Jeux) : on se réveille quelque part sur Terre dans une photo à 360°, on regarde autour de soi, puis chacun place sa tête sur la carte du monde. Quatre-vingt-trois lieux dans trente-six pays et territoires, cinq par partie, sans répétition tant qu'il en reste. À deux ou seul. Photos libres de [Panoramax](https://panoramax.fr) (CC BY-SA 4.0 ou Licence Ouverte 2.0) et de [Poly Haven](https://polyhaven.com) (CC0), réduites et parfois masquées en bas ; l'auteur, la licence et le lien de chacune sont dans `public/js/data/lieux-monde.js` et affichés à chaque réponse. Fond de carte : Natural Earth (domaine public).
 - **Mot du jour** (dans Jeux) : un mot de cinq lettres à trouver en six essais, en français et en anglais, le même pour vous deux, nouveau chaque jour.
 - **Notre appart** (dans Jeux) : trois maisons, en ville, à la plage et à la montagne, chacune avec salon, cuisine, chambre, salle de bain, balcon et jardin. Plus de 330 meubles et objets à placer, tourner et recolorer ; les petits objets se posent sur n'importe quel meuble. Des murs et des sols à choisir, et vos photos dans les cadres. En mode « Vivre », vos personnages s'y promènent, s'assoient, cuisinent, dorment et s'embrassent, vus d'en haut ou à la première personne.
 - **Notifications** : messages, bisous, invitations à jouer, et rappels (retrouvailles, fêtes, question du soir, animal), à choisir un par un dans les réglages. Sur iPhone, l'appli doit être posée sur l'écran d'accueil.

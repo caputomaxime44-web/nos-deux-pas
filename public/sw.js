@@ -8,7 +8,7 @@ self.addEventListener('fetch', (e) => {
   // réseau d'abord, copie locale si la connexion manque
   e.respondWith((async () => {
     const c = await caches.open(V);
-    try { const r = await fetch(e.request); if (r.ok && r.type === 'basic') c.put(e.request, r.clone()); return r; }
+    try { const r = await fetch(e.request); if (r.ok && r.type === 'basic' && !u.pathname.includes('/pano/')) c.put(e.request, r.clone()); return r; }
     catch { return (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await c.match('./')) || Response.error(); }
   })());
 });
