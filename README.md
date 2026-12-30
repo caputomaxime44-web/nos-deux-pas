@@ -73,7 +73,7 @@ Messages, photos, vocaux, dates et lettres sont chiffrés sur vos appareils avan
 
 Tout peut se noter à la main. Pour l'automatique, l'application donne à chacun une adresse secrète (« Nous > Réglages > Pas, endroits et musique ») :
 
-- **Pas** : une appli comme HC Webhook (Android) ou Health Webhook (iPhone) les envoie, ou bien l'app Raccourcis de l'iPhone. Une page web n'a pas accès au podomètre.
+- **Pas** : une appli comme HC Webhook (Android) ou Health Webhook (iPhone, payante) les envoie, ou bien l'app Raccourcis de l'iPhone. Une page web n'a pas accès au podomètre.
 - **Endroits** : « Reconnaître cet endroit » compare la position à l'ouverture de l'application. Les coordonnées restent sur l'appareil, seul le nom de l'endroit est partagé. Sur iPhone, un raccourci « Arrivée » le fait sans ouvrir l'application.
 - **Reels** : lien collé, menu « Partager » (Android, application installée) ou raccourci (iPhone).
 - **Musique** : lien Spotify ou Deezer partagé, ou écoute en direct grâce à Last.fm, le seul carnet que les deux services remplissent. Il faut une clé gratuite Last.fm.
