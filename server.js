@@ -78,7 +78,7 @@ export function createServer({ dataDir = process.env.DATA_DIR || path.join(HERE,
   const SEC = {
     'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
     'permissions-policy': 'camera=(self), microphone=(self), geolocation=(self)',
-    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lastfm.freetls.fastly.net https://*.dzcdn.net; media-src 'self' data: blob: https://*.dzcdn.net; font-src 'self'; connect-src 'self' ws: wss: https://ws.audioscrobbler.com; frame-src https://www.instagram.com https://open.spotify.com https://widget.deezer.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lastfm.freetls.fastly.net https://*.dzcdn.net; media-src 'self' data: blob: https://*.dzcdn.net; font-src 'self'; connect-src 'self' ws: wss: https://ws.audioscrobbler.com https://*.dzcdn.net; frame-src https://www.instagram.com https://open.spotify.com https://widget.deezer.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
   };
   const end = (res, code, body = '', type = 'text/plain; charset=utf-8') => { if (!res.headersSent) res.writeHead(code, { 'content-type': type, ...SEC }); res.end(body); };
   const known = (room) => ROOM.test(room) && Q.room.get(room);

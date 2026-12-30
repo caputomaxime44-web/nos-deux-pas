@@ -1,7 +1,9 @@
 // Petits sons fabriqués à la volée (aucun fichier audio).
 import { mem } from '../store/base.js';
 let ac, out, muted = mem.get('muet', false);
-const wake = () => { if (!ac) { const A = self.AudioContext || self.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.gain.value = .5; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); } if (ac.state === 'suspended') ac.resume().catch(() => {}); };
+const wake = () => { if (!ac) { const A = self.AudioContext || self.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.gain.value = .5; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); } if (ac.state !== 'running') ac.resume().catch(() => {}); };   // sur iPhone, un appel la met aussi en pause (« interrupted »)
+/** la sortie de son partagée par toute l'application */
+export const contexte = () => { if (!ac) wake(); return ac; };
 for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
 export const isMuted = () => muted;
 export const setMuted = (m) => { muted = m; mem.set('muet', m); };

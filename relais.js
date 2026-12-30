@@ -121,5 +121,7 @@ export async function extraits(q, va = fetch) {
   const fiche = (d) => d?.id && /^https:\/\/[\w.-]+\.dzcdn\.net\//.test(d.preview || '') ? { id: d.id, a: court(d.artist?.name, 80), t: court(d.title_short || d.title, 90), p: d.preview, c: /^https:\/\/[\w.-]+\.dzcdn\.net\//.test(d.album?.cover_medium || '') ? d.album.cover_medium : '' } : null;
   if (q.has('top')) { const d = await net('chart/0/tracks?limit=60'), l = (d?.data || []).map(fiche).filter(Boolean); return l.length ? l : null; }
   const ids = [...new Set((q.get('i') || '').split(',').map(Number))].filter((n) => CONNUES.has(n)).slice(0, 12); if (!ids.length) return null;
-  const l = (await Promise.all(ids.map((n) => net('track/' + n)))).map(fiche).filter(Boolean); return l.length ? l : null;
+  // Deezer limite le nombre de demandes par adresse, et celle de l'hébergeur est partagée : on redemande ce qui manque
+  const vus = new Map(); for (let essai = 0; essai < 4; essai++) { const reste = ids.filter((n) => !vus.has(n)); if (!reste.length || vus.size >= 9) break; if (essai) await new Promise((r) => setTimeout(r, 500 * essai)); for (const [i, d] of (await Promise.all(reste.map((n) => net('track/' + n)))).entries()) if (d?.id) vus.set(reste[i], fiche(d)); }
+  const l = ids.map((n) => vus.get(n)).filter(Boolean); return l.length ? l : null;
 }
