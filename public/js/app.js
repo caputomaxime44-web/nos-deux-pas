@@ -11,6 +11,8 @@ import { messages } from './views/messages.js';
 import { animal } from './views/animal.js';
 import { jeux } from './views/jeux.js';
 import { nous } from './views/nous.js';
+import { parler } from './langue.js';
+import { now } from './pet-life.js';
 import * as fond from './fond.js';
 import * as notifs from './notifs.js';
 
@@ -98,6 +100,7 @@ export function loaded() { const c = $('#chargement'); if (!c) return; c.style.o
 
 async function boot() {
   self.adpPret = true;                                             // tout le code est chargé : voir index.html
+  await parler(() => app.store ? [app.partner?.name, app.me.name, now(app)?.name, ...app.store.all('enfants').map((e) => e.n)].filter(Boolean) : []);
   fond.debut(); const store = app.store = await arrive(app);
   build(); loaded();
   fond.suivre(app); notifs.suivre(app);

@@ -21,18 +21,21 @@
 <script>
 // Écrit en vieux JavaScript exprès : doit marcher partout pour expliquer ce qui bloque au lieu de laisser tourner le cœur.
 (function () {
-  var err = '', fini = 0;
+  var err = '', fini = 0, en = 0; try { en = localStorage.getItem('adp:langue') === '"en"'; } catch (e) {}
+  var EN = { 'Réessayer': 'Try again', 'Détail : ': 'Details: ', 'Presque !': 'Almost!', 'Oups': 'Oops', 'C’est long…': 'This is taking a while…', 'Ce navigateur est trop ancien pour l’application. Mets à jour ton téléphone (iPhone : iOS 15.4 ou plus) ou essaie avec Chrome à jour.': 'This browser is too old for the app. Update your phone (iPhone: iOS 15.4 or later) or try an up-to-date Chrome.', 'L’application n’a pas pu se charger. Vérifie ta connexion, puis réessaie.': 'The app could not load. Check your connection, then try again.', 'La connexion semble trop faible. Rapproche-toi du Wi-Fi, puis réessaie.': 'The connection seems too weak. Get closer to the Wi-Fi, then try again.', 'La connexion est un peu lente, encore un instant…': 'The connection is a bit slow, one more moment…', 'L’application n’a pas pu démarrer.': 'The app could not start.', 'On rapproche vos deux villes…': 'Bringing your two cities closer…' };
+  function tr(s) { return en && EN[s] || s; }
+  if (en) { document.documentElement.lang = 'en'; var p0 = document.querySelector('#chargement p'); p0.textContent = tr(p0.textContent); }
   function dire(t, p, detail) {
     var c = document.getElementById('chargement'); if (!c || fini) return; fini = 1; c.innerHTML = '';
-    var h = document.createElement('h1'), a = document.createElement('p'), b = document.createElement('button'); h.textContent = t; a.textContent = p; b.textContent = 'Réessayer'; b.className = 'b'; b.onclick = function () { location.reload(); };
-    c.appendChild(h); c.appendChild(a); c.appendChild(b); if (detail) { var d = document.createElement('p'); d.style.cssText = 'font-size:13px;opacity:.8;max-width:34ch'; d.textContent = 'Détail : ' + detail; c.appendChild(d); }
+    var h = document.createElement('h1'), a = document.createElement('p'), b = document.createElement('button'); h.textContent = tr(t); a.textContent = tr(p); b.textContent = tr('Réessayer'); b.className = 'b'; b.onclick = function () { location.reload(); };
+    c.appendChild(h); c.appendChild(a); c.appendChild(b); if (detail) { var d = document.createElement('p'); d.style.cssText = 'font-size:13px;opacity:.8;max-width:34ch'; d.textContent = tr('Détail : ') + detail; c.appendChild(d); }
   }
   self.adpPanne = dire;
   var vieux = !('noModule' in document.createElement('script')) || !self.HTMLDialogElement || !self.ResizeObserver || !self.PointerEvent;
   [Array, String].forEach(function (C) { if (!C.prototype.at) Object.defineProperty(C.prototype, 'at', { value: function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; }, writable: true, configurable: true }); });
   if (vieux) { self.adpVieux = true; addEventListener('load', function () { dire('Presque !', 'Ce navigateur est trop ancien pour l’application. Mets à jour ton téléphone (iPhone : iOS 15.4 ou plus) ou essaie avec Chrome à jour.', navigator.userAgent.slice(0, 160)); }); return; }
   addEventListener('error', function (e) { if (self.adpPret) return; var s = e.target && (e.target.src || e.target.href); if (e.target && e.target.rel) return; err = s ? 'fichier non reçu ' + s.split('/').pop() : e.message || err; if (s || e.message) setTimeout(function () { if (!self.adpPret) dire('Oups', 'L’application n’a pas pu se charger. Vérifie ta connexion, puis réessaie.', err); }, 1500); }, true);
-  setTimeout(function () { if (!self.adpPret && !fini) { var p = document.querySelector('#chargement p'); if (p) p.textContent = 'La connexion est un peu lente, encore un instant…'; } }, 9000);
+  setTimeout(function () { if (!self.adpPret && !fini) { var p = document.querySelector('#chargement p'); if (p) p.textContent = tr('La connexion est un peu lente, encore un instant…'); } }, 9000);
   setTimeout(function () { if (!self.adpPret) dire('C’est long…', 'La connexion semble trop faible. Rapproche-toi du Wi-Fi, puis réessaie.', err); }, 60000);
 })();
 </script>

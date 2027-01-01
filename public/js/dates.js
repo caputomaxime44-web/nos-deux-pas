@@ -1,3 +1,4 @@
+import { LOCALE, anglaise } from './langue.js';
 // Calculs de dates, toujours en jours du calendrier local.
 export const pad = (n) => String(n).padStart(2, '0');
 export const iso = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -18,12 +19,12 @@ export function yearly(s, from = iso()) {
 export function since(s, to = iso()) {
   const a = parse(s), b = parse(to); if (b < a) return '';
   let m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); if (b.getDate() < a.getDate()) m--;
-  const y = Math.floor(m / 12), r = m % 12, p = (n, w) => `${n} ${w}${n > 1 && w !== 'mois' ? 's' : ''}`;
+  const y = Math.floor(m / 12), r = m % 12, E = { jour: 'day', an: 'year', mois: 'month' }, p = (n, w) => anglaise ? `${n} ${E[w]}${n > 1 ? 's' : ''}` : `${n} ${w}${n > 1 && w !== 'mois' ? 's' : ''}`;
   if (!m) { const d = days(s, to); return p(d, 'jour'); }
-  return [y && p(y, 'an'), r && p(r, 'mois')].filter(Boolean).join(' et ');
+  return [y && p(y, 'an'), r && p(r, 'mois')].filter(Boolean).join(anglaise ? ' and ' : ' et ');
 }
-export const long = (s, o = { day: 'numeric', month: 'long', year: 'numeric' }) => parse(s).toLocaleDateString('fr-FR', o).replace(/^1 /, '1er ');
+export const long = (s, o = { day: 'numeric', month: 'long', year: 'numeric' }) => parse(s).toLocaleDateString(LOCALE, o).replace(/^1 /, anglaise ? '1 ' : '1er ');
 export const jours = (n) => n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`;
 export const hour = (tz) => { try { return +new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: tz }).format(new Date()) % 24; } catch { return new Date().getHours(); } };
-export const clock = (tz) => { try { return new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date()); } catch { return new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date()); } };
+export const clock = (tz) => { try { return new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date()); } catch { return new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' }).format(new Date()); } };
 export const ciel = (h) => h >= 21 || h < 6 ? 'nuit' : h < 9 ? 'aube' : h >= 18 ? 'soir' : '';

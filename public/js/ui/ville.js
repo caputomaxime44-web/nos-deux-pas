@@ -1,4 +1,5 @@
 // Choix d'une ville avec recherche, sans rien demander à Internet.
+import { t } from '../langue.js';
 import { villes, pays, tz } from '../data/cities.js';
 import { h, $, esc, ic } from './dom.js';
 import { km } from '../three/globe.js';
@@ -20,7 +21,7 @@ export function cityField(id, label, value, onpick) {
   const el = h(`<div class="col" style="gap:6px"><label class="f" for="${id}"><span>${esc(label)}</span></label><div class="row"><input id="${id}" class="grow" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="${id}-l" placeholder="Cherche ta ville"><button class="ib" type="button" aria-label="Utiliser ma position" hidden>${ic('avion')}</button></div><div class="liste-v" id="${id}-l" role="listbox" hidden></div></div>`);
   const inp = $('input', el), list = $('.liste-v', el), geo = $('.ib', el);
   let cur = value || null;
-  const show = (c) => c ? `${c.name}, ${country(c)}` : '';
+  const show = (c) => c ? `${t(c.name)}, ${t(country(c))}` : '';
   inp.value = show(cur);
   const pick = (c) => { cur = c; inp.value = show(c); list.hidden = true; inp.setAttribute('aria-expanded', 'false'); onpick?.(c); };
   inp.onfocus = () => inp.select();

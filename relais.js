@@ -129,7 +129,7 @@ export async function extraits(q, va = fetch) {
 
 // ── notifications : le serveur ne connaît que leur genre, jamais leur contenu ──
 /** genre de notification et famille que chacun peut couper */
-export const FAMILLE = Object.assign(Object.create(null), { message: 'mots', photo: 'mots', vocal: 'mots', lettre: 'mots', bisou: 'gestes', jeu: 'jeux', dessin: 'jeux', mot: 'jeux', question: 'jeux', reel: 'partage', musique: 'partage', j30: 'rappels', j7: 'rappels', j1: 'rappels', j0: 'rappels', fete1: 'rappels', fete: 'rappels', jour: 'rappels', animal: 'rappels' });
+export const FAMILLE = Object.assign(Object.create(null), { message: 'mots', photo: 'mots', vocal: 'mots', lettre: 'mots', bisou: 'gestes', cadeau: 'gestes', jeu: 'jeux', dessin: 'jeux', mot: 'jeux', question: 'jeux', reel: 'partage', musique: 'partage', j30: 'rappels', j7: 'rappels', j1: 'rappels', j0: 'rappels', fete1: 'rappels', fete: 'rappels', jour: 'rappels', animal: 'rappels' });
 export const PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
 const FAMILLES = new Set(Object.values(FAMILLE));
 /** abonnement d'un téléphone, vérifié, avec les familles qu'il ne veut pas */

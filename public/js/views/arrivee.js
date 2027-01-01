@@ -1,4 +1,5 @@
 // Première ouverture : créer l'espace, rejoindre avec un code, choisir son personnage.
+import { t, boutons, choisir } from '../langue.js';
 import { h, $, ic, esc, toast } from '../ui/dom.js';
 import { sfx } from '../ui/sfx.js';
 import { mem } from '../store/base.js';
@@ -16,7 +17,7 @@ const box = () => $('#arrivee');
 let globe;
 function backdrop() {
   const b = box(); b.classList.add('on'); document.querySelector('#chargement')?.remove();
-  b.innerHTML = `<div class="logo"><h1>À deux pas</h1><p>Loin des yeux, tout près quand même.</p></div><div class="scene ciel"></div><div class="fen"></div>`;
+  b.innerHTML = `<div class="logo"><h1>À deux pas</h1><p>Loin des yeux, tout près quand même.</p>${boutons()}</div><div class="scene ciel"></div><div class="fen"></div>`; b.querySelectorAll('[data-langue]').forEach((x) => { x.onclick = () => choisir(x.dataset.langue); });
   globe ||= new Globe();
   globe.set({ me: { look: { ...DEFAULT_LOOKS.a, hat: 'fleurs' }, city: { lat: 48.85, lng: 2.35 }, pose: 'coucou', face: 'joie' }, other: { look: { ...DEFAULT_LOOKS.b, hat: 'bonnet', hatColor: '#ffd04f' }, city: { lat: 14.7, lng: -17.4 }, pose: 'coucou', face: 'joie' } });
   stage.show(globe, $('.scene', b));
@@ -58,7 +59,7 @@ export function inviteBlock(s) {
   if (s.kind !== 'serveur') return h('<p>Tu es en mode un seul appareil : rien ne part sur Internet. Pour être vraiment à deux, il faut mettre l’application sur un petit serveur (voir le guide).</p>');
   const el = h(`<div class="col"><p>Envoie ce lien à ta moitié, par un canal sûr. C’est la clé de votre espace : qui l’a peut tout lire.</p><div class="code">${esc(showCode(s.code))}</div><div class="row"><button class="b grow" data-s>${ic('lien')}Envoyer le lien</button><button class="b n" data-c aria-label="Copier le code">${ic('copie')}</button></div></div>`);
   const copy = async (t, m) => { try { await navigator.clipboard.writeText(t); toast(m); } catch { toast('Copie impossible, sélectionne le code à la main.'); } };
-  $('[data-s]', el).onclick = () => navigator.share ? navigator.share({ title: 'À deux pas', text: 'Notre petit espace à nous deux :', url: inviteLink(s) }).catch(() => {}) : copy(inviteLink(s), 'Lien copié.');
+  $('[data-s]', el).onclick = () => navigator.share ? navigator.share({ title: 'À deux pas', text: t('Notre petit espace à nous deux :'), url: inviteLink(s) }).catch(() => {}) : copy(inviteLink(s), 'Lien copié.');
   $('[data-c]', el).onclick = () => copy(showCode(s.code), 'Code copié.');
   return el;
 }

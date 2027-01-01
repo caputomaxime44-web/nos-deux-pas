@@ -68,7 +68,7 @@ function create(c) {
     if (c.solo) { if (on) temps += dt; return; }
     if (c.isHost && !sac && tirees && (cap -= dt) <= 0) { cap = 1.2; c.net.send('pd', { l: tirees }); }
     if (!on || !pret) return; if (file.length && (!bloc || file.length > 2)) voir(file.shift());
-    chrono -= dt; const s = `${Math.max(0, Math.ceil(chrono))} s`; if (haut.textContent !== s) { haut.textContent = s; haut.classList.toggle('vite', chrono < 6); if (chrono < 6 && vu.q === c.me && chrono > 0) sfx('bip'); }
+    chrono -= dt; const s = `${Math.max(0, Math.ceil(chrono))} s`; if (haut._t !== s) { haut.textContent = haut._t = s; haut.classList.toggle('vite', chrono < 6); if (chrono < 6 && vu.q === c.me && chrono > 0) sfx('bip'); }
     if (vu.q === c.me && chrono <= 0 && !bloc) { voir(-1); envoyer(); } else if ((recu += dt) > 2) { recu = 0; envoyer(); }   // la suite des coups est renvoyée de temps en temps : rien ne se perd
   }
   if (c.solo) poserSolo(); else { premier = c.seed % 2 ? 'a' : 'b'; if (c.isHost) { tirees = choisir(DUO, rng(c.seed)); dresser(tirees, c.seed); } haut.textContent = `${TOUR} s`; }

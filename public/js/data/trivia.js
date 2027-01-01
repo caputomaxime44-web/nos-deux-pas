@@ -1,4 +1,5 @@
 // Les questions du quiz : question | bonne réponse | trois fausses | petit plus (facultatif). L'ordre des réponses est mélangé pendant la partie.
+import { NIVEAUX, PLUS } from './trivia-plus.js';
 const Q = {
 geo: ['Géographie', `
 Quelle est la capitale de l’Australie ?|Canberra|Sydney|Melbourne|Perth|Elle a été construite exprès pour départager Sydney et Melbourne.
@@ -268,6 +269,12 @@ Quelle ville est surnommée la Ville de l’amour ?|Paris|Londres|Berlin|Lisbonn
 Dans La Belle et le Clochard, quel plat partagent-ils ?|Des spaghettis|Une pizza|Une glace|Un poulet
 Au Japon, qui offre d’habitude du chocolat le 14 février ?|Les femmes|Les hommes|Les enfants|Les grands-parents|Les hommes répondent un mois plus tard, pour le White Day.`],
 };
-export const THEMES = Object.fromEntries(Object.entries(Q).map(([k, [n, t]]) => [k, { n, l: t.trim().split('\n').map((x) => { const [q, a, b, c, d, i] = x.split('|'); return { q, r: [a, b, c, d], i: i || '' }; }) }]));
+const lire = (x, n) => { const [q, a, b, c, d, i] = x.split('|'); return { q, r: [a, b, c, d], i: i || '', n }; }, liste = (t) => t.trim().split('\n');
+Q.tech = ['Techno et internet', ''];
+/** v : niveau de chaque question (n), de 1 débutant à 3 expert */
+export const THEMES = Object.fromEntries(Object.entries(Q).map(([k, [n, t]]) => [k, { n, l: [...(t ? liste(t).map((x, i) => lire(x, +NIVEAUX[k][i])) : []), ...PLUS[k].flatMap((p, v) => liste(p).map((x) => lire(x, v + 1)))] }]));
+export const DIFFICULTES = [[0, 'Tous niveaux'], [1, 'Débutant'], [2, 'Intermédiaire'], [3, 'Expert']];
 /** toutes les questions, à la suite : [thème, numéro] */
 export const TOUTES = Object.entries(THEMES).flatMap(([k, { l }]) => l.map((_, i) => [k, i]));
+/** passe le quiz en anglais (voir trivia-en.js) */
+export function anglais({ NOMS, EN }) { for (const [k, T] of Object.entries(THEMES)) { T.n = NOMS[k]; liste(EN[k]).forEach((x, i) => { const [q, a, b, c, d, f] = x.split('|'), o = T.l[i]; o.q = q; if (a) o.r = [a, b, c, d].map((y, j) => y === '=' ? o.r[j] : y); o.i = f || ''; }); } }

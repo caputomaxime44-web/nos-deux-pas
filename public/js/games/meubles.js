@@ -4,6 +4,7 @@ import { clay, clayOf } from '../three/models.js';
 import { Atelier, BOIS, BOIS2, CREME, NUIT, GRIS, OR, VERT, assis, bouq } from './atelier.js';
 import { MAISON, DEHORS } from './meubles-plus.js';
 import { THEMES, BIBELOTS } from './meubles-themes.js';
+import { VIE } from './meubles-vie.js';
 export { TEINTES } from './atelier.js';
 
 // n: nom, t: rayon, w/d/h: encombrement, l: 's' sol, 't' tapis, 'm' mur, 'p' petit objet à poser, top: hauteur où l'on pose,
@@ -99,10 +100,10 @@ export const MEUBLES = {
   sapin: { n: 'Sapin de Noël', t: 'deco', w: 1, d: 1, h: 1.75, lum: [0, 1.2, .4], teint: '#ffd58a', f: (b) => { b.obj('pine', 0, 0, 0, .98); for (let i = 0; i < 15; i++) { const y = .42 + i * .075, r = .5 * (1 - i / 17), a = i * 2.4; b.sph(.045, Math.sin(a) * r, y, Math.cos(a) * r, ['*#ff6f86', '*#ffe08a', '*#8fd8ff'][i % 3]); } b.obj('star', 0, 1.68, 0, .3).obj('gift', .34, 0, .3, .32, .4).obj('gift', -.3, 0, .36, .26, -.3); } },
   berceau: { n: 'Tipi à câlins', t: 'deco', w: 1.65, d: 1.65, h: 1.75, c: '#fff6ea', lum: [0, .8, .1], teint: '#ffd9a0', u: [assis(-.46, .16, .5), assis(.46, .16, .5)], f: (b) => { const g = new THREE.ConeGeometry(.82, 1.5, 24, 1, true, .62, 5.04), h = g.clone(); h.index.array.reverse(); h.attributes.normal.array.forEach((v, i, a) => { a[i] = -v; }); b.add(g, 'A', 0, .75, 0).add(h, '#ffe9d2', 0, .75, 0); for (let i = 0; i < 5; i++) { const a = i * 1.2566 + .6; b.cyl(.022, 1.8, Math.sin(a) * .36, 0, Math.cos(a) * .36, BOIS2, .018, { rz: Math.sin(a) * .47, rx: -Math.cos(a) * .47 }); } b.cyl(.62, .1, 0, .01, 0, '#ff9db4', .6).obj('pillow', .3, .22, -.18, .6, -.4, '#86cbe8').obj('pillow', -.28, .22, -.2, .6, .4, '#ffd25a'); for (let i = 0; i < 7; i++) b.sph(.032, Math.sin(-.75 + i * .25) * .6, 1.05 - Math.cos(-.75 + i * .25) * .35 + .1, Math.cos(-.75 + i * .25) * .55, '*#ffe08a'); } },
 };
-Object.assign(MEUBLES, MAISON, DEHORS, THEMES, BIBELOTS);
-for (const d of Object.values(MEUBLES)) d.l ||= 's';
+Object.assign(MEUBLES, MAISON, DEHORS, THEMES, BIBELOTS, VIE);
+for (const d of Object.values(MEUBLES)) { d.l ||= 's'; if (d.t === 'enfant') d.ou ||= 'chambre'; }
 MEUBLES.etagere.sup = 1; MEUBLES.hotte.sup = 1;
-export const RAYONS = [['salon', 'Salon'], ['cuisine', 'Cuisine'], ['chambre', 'Chambre'], ['bain', 'Salle de bain'], ['balcon', 'Balcon'], ['jardin', 'Jardin'], ['deco', 'Murs et tapis'], ['poser', 'À poser'], ['mer', 'Plage'], ['mont', 'Montagne'], ['ville', 'Ville']];
+export const RAYONS = [['salon', 'Salon'], ['cuisine', 'Cuisine'], ['chambre', 'Chambre'], ['bain', 'Salle de bain'], ['balcon', 'Balcon'], ['jardin', 'Jardin'], ['deco', 'Murs et tapis'], ['poser', 'À poser'], ['enfant', 'Enfants'], ['loisir', 'Loisirs'], ['mer', 'Plage'], ['mont', 'Montagne'], ['ville', 'Ville']];
 // les petits objets quittent l'ancien rayon « Déco » pour « À poser »
 for (const d of Object.values(MEUBLES)) if (d.t === 'deco' && !['m', 't'].includes(d.l)) d.t = 'poser';
 

@@ -1,4 +1,5 @@
 // Une carte du monde à déplacer et à zoomer au doigt, dessinée ici même (aucune image à télécharger).
+import { t as tr } from '../langue.js';
 import { pas, arcs, pays } from '../data/monde.js';
 import { villes } from '../data/cities.js';
 import { h, $, ic } from '../ui/dom.js';
@@ -67,8 +68,8 @@ export class Carte {
   /** noms des pays, puis des villes quand on s'approche ; jamais deux l'un sur l'autre */
   noms() {
     const { g, w, h: H, k } = this, pris = [], libre = (x, y, l, t) => { if (x - l / 2 < 2 || x + l / 2 > w - 2 || y < t || y > H - 4) return false; for (const q of pris) if (Math.abs(q[0] - x) < (q[2] + l) / 2 + 6 && Math.abs(q[1] - y) < (q[3] + t) / 2 + 3) return false; pris.push([x, y, l, t]); return true; }, ecrire = (s, x, y) => { g.strokeText(s, x, y); g.fillText(s, x, y); }; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#ffffffd9'; g.lineWidth = 3.500;
-    const T = clamp(9 + Math.log2(this.k) * 1.6, 11, 17); g.fillStyle = ENCRE; for (const p of this.L ||= this.F.filter((p) => p.nom).sort((a, b) => b.place - a.place)) { const [x, y] = this.pixel(versLat(p.y), p.x); if (x < -40 || x > w + 40 || y < -10 || y > H + 10 || k > 95) continue; const t = Math.round(T); g.font = `600 ${t}px "Fredoka", system-ui, sans-serif`; const l = g.measureText(p.nom).width; if (p.place * k * 3.2 < l * .8 && !(k > 26)) continue; if (libre(x, y, l, t)) ecrire(p.nom, x, y); }
-    if (k < 7) return; const max = k < 12 ? 130 : k < 25 ? 500 : k < 60 ? 1800 : villes.length; let n = 0; for (let i = 0; i < max && n < 46; i++) { const v = villes[i], [x, y] = this.pixel(v[2], v[3]); if (x < 0 || x > w || y < 0 || y > H) continue; g.font = `700 ${k > 60 ? 14 : 12.500}px "Nunito", system-ui, sans-serif`; const l = g.measureText(v[0]).width; if (!libre(x, y + 11, l, 22)) continue; n++; g.fillStyle = '#5a4f86'; ecrire(v[0], x, y + 13); g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#5a4f86'; g.stroke(); g.strokeStyle = '#ffffffd9'; g.lineWidth = 3.500; }
+    const T = clamp(9 + Math.log2(this.k) * 1.6, 11, 17); g.fillStyle = ENCRE; for (const p of this.L ||= this.F.filter((p) => p.nom).sort((a, b) => b.place - a.place)) { const [x, y] = this.pixel(versLat(p.y), p.x); if (x < -40 || x > w + 40 || y < -10 || y > H + 10 || k > 95) continue; const t = Math.round(T); g.font = `600 ${t}px "Fredoka", system-ui, sans-serif`; const nom = tr(p.nom), l = g.measureText(nom).width; if (p.place * k * 3.2 < l * .8 && !(k > 26)) continue; if (libre(x, y, l, t)) ecrire(nom, x, y); }
+    if (k < 7) return; const max = k < 12 ? 130 : k < 25 ? 500 : k < 60 ? 1800 : villes.length; let n = 0; for (let i = 0; i < max && n < 46; i++) { const v = villes[i], [x, y] = this.pixel(v[2], v[3]); if (x < 0 || x > w || y < 0 || y > H) continue; g.font = `700 ${k > 60 ? 14 : 12.500}px "Nunito", system-ui, sans-serif`; const nom = tr(v[0]), l = g.measureText(nom).width; if (!libre(x, y + 11, l, 22)) continue; n++; g.fillStyle = '#5a4f86'; ecrire(nom, x, y + 13); g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#5a4f86'; g.stroke(); g.strokeStyle = '#ffffffd9'; g.lineWidth = 3.500; }
   }
   dispose() { this.oeil?.disconnect(); removeEventListener('resize', this.rond); this.el.remove(); }
 }

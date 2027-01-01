@@ -1,4 +1,5 @@
 // Les cartes « la journée » de l'accueil et leurs fenêtres : endroits, pas, musique, reels, et les guides de réglage.
+import { LOCALE } from '../langue.js';
 import { h, $, $$, ic, esc, put, sheet, toast, ask, hearts } from '../ui/dom.js';
 import { sfx } from '../ui/sfx.js';
 import { iso, days, parse, long } from '../dates.js';
@@ -7,8 +8,8 @@ import { portraitAvec } from '../three/portraits.js';
 import { country } from '../ui/ville.js';
 import { INFOS, ENDROITS, BUT, PAS_KM, Relais, Ecoute, ou, aller, retenus, retenir, oublier, reperer, reel, chanson, pas, but, aujourdhui, noter, semaine, chemin, lecteur, chercher } from '../jour.js';
 
-const heure = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-const nb = (n) => n.toLocaleString('fr-FR');
+const heure = (t) => new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+const nb = (n) => n.toLocaleString(LOCALE);
 const ilya = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 2 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
 const quand = (t) => iso(new Date(t)) === iso() ? heure(t) : days(iso(new Date(t)), iso()) === 1 ? 'hier' : long(iso(new Date(t)), { day: 'numeric', month: 'short' });
 const lien = (u, t, c = 'b') => `<a class="${c}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
@@ -47,7 +48,7 @@ export class Jour {
   tuile(r) { return `<button class="tuile p${r.by === 'a' ? 'a' : 'b'}" data-reel="${esc(r.id)}">${ic('jouer')}<span>${r.by === this.s.me ? 'De toi' : 'De ' + this.nom(r.by)}<small>${quand(r.t)}</small></span>${r.by !== this.s.me && !r.vu ? '<i aria-label="Nouveau"></i>' : r.rep ? `<em>${esc(r.rep)}</em>` : ''}</button>`; }
   ligneMusique(w) {
     const s = this.s, e = this.ecoute.etat[w], m = s.get('musique', w), ch = s.all('chansons').filter((c) => c.by === w).at(-1);
-    const l = (img, t, a, st, now) => `<div class="lm"><span class="poch">${img ? `<img alt="" src="${esc(img)}" referrerpolicy="no-referrer">` : ic('note')}</span><span class="grow"><small>${this.nom(w)}${st ? ', ' + st : ''}</small><b>${esc(t)}</b>${a ? `<span>${esc(a)}</span>` : ''}</span>${now ? '<span class="egal" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}</div>`;
+    const l = (img, t, a, st, now) => `<div class="lm"><span class="poch">${img ? `<img alt="" src="${esc(img)}" referrerpolicy="no-referrer">` : ic('note')}</span><span class="grow"><small>${this.nom(w)}${st ? ', ' + st : ''}</small><b translate="no">${esc(t)}</b>${a ? `<span translate="no">${esc(a)}</span>` : ''}</span>${now ? '<span class="egal" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}</div>`;
     if (e?.titre && !(ch && ch.t > (e.t || Infinity))) return l(e.img, e.titre, e.art, e.now ? 'en ce moment' : e.t ? ilya(s.now() - e.t) : '', e.now);
     if (ch) return l('', ch.titre || `Un lien ${SVC[ch.s] || ''}`, ch.art, 'à faire écouter, ' + quand(ch.t));
     return l('', e?.err ? `Musique : ${e.err}` : m?.lfm ? 'Rien pour l’instant' : w === s.me ? 'Partage un morceau' : 'Rien de partagé', '');
@@ -78,9 +79,9 @@ export class Jour {
     const { s, app } = this, moi = s.me, W = app.partner ? [moi, s.other] : [moi], w = sheet(`<h2>Nos pas</h2><div data-g></div><form class="col"><label class="f"><span data-q></span><input id="p-n" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="8432"></label><p class="err" role="alert"></p><button class="b full">Enregistrer</button></form>${s.kind === 'serveur' ? `<button class="ligne" data-guide>${ic('idee')}<span class="grow">Les compter tout seuls</span></button>` : ''}<label class="ligne" for="p-b">${ic('etoile')}<span class="grow">Mon objectif par jour</span><select id="p-b" style="width:auto">${[4000, 6000, 8000, 10000, 12000, 15000].map((n) => `<option value="${n}" ${n === but(s, moi) ? 'selected' : ''}>${nb(n)}</option>`).join('')}</select></label>`);
     const dessine = () => {
       const S = semaine(s), mx = Math.max(but(s, moi), ...S.flatMap((x) => [x.a, x.b])), j = S.find((x) => x.j === sel) || S[6]; sel = j.j;
-      const tot = (q) => S.reduce((n, x) => n + x[q], 0), nomj = (x) => x === iso() ? 'Aujourd’hui' : parse(x).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' }).replace(/^./, (c) => c.toUpperCase());
+      const tot = (q) => S.reduce((n, x) => n + x[q], 0), nomj = (x) => x === iso() ? 'Aujourd’hui' : parse(x).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric' }).replace(/^./, (c) => c.toUpperCase());
       put($('[data-g]', w.el), `<p class="t" style="font-size:19px">${nomj(sel)}</p><div class="legende">${W.map((q) => `<span><i class="p${q}"></i>${this.nom(q)} <b class="num">${j[q] ? nb(j[q]) : '–'}</b></span>`).join('')}</div>
-        <div class="graphe" role="group" aria-label="Pas des sept derniers jours">${S.map((x) => `<button type="button" data-j="${x.j}" aria-pressed="${x.j === sel}" aria-label="${nomj(x.j)} : ${W.map((q) => `${this.nom(q)} ${x[q]}`).join(', ')}"><span>${W.map((q) => `<i class="p${q}" style="height:${x[q] ? Math.max(3, x[q] / mx * 100) : 0}%"></i>`).join('')}</span><small>${parse(x.j).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')}</small></button>`).join('')}</div>
+        <div class="graphe" role="group" aria-label="Pas des sept derniers jours">${S.map((x) => `<button type="button" data-j="${x.j}" aria-pressed="${x.j === sel}" aria-label="${nomj(x.j)} : ${W.map((q) => `${this.nom(q)} ${x[q]}`).join(', ')}"><span>${W.map((q) => `<i class="p${q}" style="height:${x[q] ? Math.max(3, x[q] / mx * 100) : 0}%"></i>`).join('')}</span><small>${parse(x.j).toLocaleDateString(LOCALE, { weekday: 'short' }).replace('.', '')}</small></button>`).join('')}</div>
         <p class="sm dim">Sur sept jours : ${W.map((q) => `${this.nom(q)} ${nb(tot(q))}`).join(', ')}, soit ${nb(Math.round(W.reduce((n, q) => n + tot(q), 0) * PAS_KM))} km à ${W.length > 1 ? 'vous deux' : 'pied'}.</p>`);
       $('[data-q]', w.el).textContent = `Mes pas, ${sel === iso() ? 'aujourd’hui' : nomj(sel).toLowerCase()}`; const i = $('#p-n', w.el); if (document.activeElement !== i) i.value = pas(s, moi, sel) || '';
     }; dessine();
@@ -99,7 +100,7 @@ export class Jour {
   }
   voir(id) {
     const { s } = this, r = s.get('reels', id), x = r && reel(r.u); if (!x) return; const mien = r.by === s.me; if (!mien && !r.vu) s.patch('reels', id, { vu: s.now() });
-    const w = sheet(`<h2>${mien ? 'Ton reel' : `De ${this.nom(r.by)}`}</h2>${r.mot ? `<p>${esc(r.mot)}</p>` : ''}${x.c ? `<iframe class="reelv" src="${esc(x.u)}embed/" title="Reel Instagram" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen></iframe>` : `<p class="dim">Ce lien raccourci ne se lit pas ici, il s’ouvre dans Instagram.</p>`}
+    const w = sheet(`<h2>${mien ? 'Ton reel' : `De ${this.nom(r.by)}`}</h2>${r.mot ? `<p translate="no">${esc(r.mot)}</p>` : ''}${x.c ? `<iframe class="reelv" src="${esc(x.u)}embed/" title="Reel Instagram" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen></iframe>` : `<p class="dim">Ce lien raccourci ne se lit pas ici, il s’ouvre dans Instagram.</p>`}
       ${mien ? `<p class="dim sm">${r.rep ? `${this.nom(s.other)} : « ${esc(r.rep)} »` : r.vu ? `Vu par ${this.nom(s.other)}, ${quand(r.vu)}.` : 'Pas encore vu.'}</p>` : `<div class="puces">${REP.map((t) => `<button data-r="${esc(t)}" class="${r.rep === t ? 'oui' : ''}">${t}</button>`).join('')}</div>`}<div class="row">${mien ? `<button class="b n" data-x aria-label="Retirer ce reel">${ic('poub')}</button>` : ''}${lien(x.u, 'Ouvrir dans Instagram', 'b grow')}</div>${x.c ? '<p class="dim sm">Rien ne s’affiche ? Le compte est privé ou refuse la lecture ailleurs : ouvre-le dans Instagram.</p>' : ''}`, { cls: 'large' });
     w.el.addEventListener('click', async (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.r) { const n = $$('[data-r]', w.el); n.forEach((q) => q.classList.toggle('oui', q === b)); s.patch('reels', id, { rep: b.dataset.r }); sfx('pop'); } else if ('x' in b.dataset) { w.close(); if (await ask('Retirer ce reel ?', 'Il disparaîtra pour vous deux.', 'Retirer')) s.del('reels', id); } });
   }

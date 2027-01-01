@@ -61,7 +61,7 @@ function create(c) {
   function maj(dt) {
     envoi -= dt; if (sale && envoi <= 0) dire(); if (pause > 0 && (pause -= dt) <= 0) { pause = 0; e = { g: vide(), suite: 0, rate: 0 }; peindre(); montrer(); dire(true); sfx('pouf'); }
     if (c.solo || !on && !fini) return; const t = $('[data-t]', c.top);
-    if (on) { reste -= dt; const s = Math.max(0, Math.ceil(reste)), x = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (t.textContent !== x) { t.textContent = x; if (s <= 10 && s) sfx('bip'); if (s % 3 === 0) dire(true); }
+    if (on) { reste -= dt; const s = Math.max(0, Math.ceil(reste)), x = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (t._t !== x) { t.textContent = t._t = x; if (s <= 10 && s) sfx('bip'); if (s % 3 === 0) dire(true); }
       if (reste <= 0) { on = false; fini = 1; fins[c.me] = pts; prise?.el.remove(); prise = null; marques(); c.shout('Temps !'); sfx('gagne'); c.net.send('bl', { s: pts, g: e.g.join(''), f: 1 }); } }
     else if (fini === 1) { attente += dt; if (attente > .8 && Math.floor(attente * 2) !== Math.floor((attente - dt) * 2)) c.net.send('bl', { s: pts, g: e.g.join(''), f: 1 }); if (c.isHost && attente > 1 && (fins[c.other] != null || attente > 5)) { fini = 3; const a = pts, b = fins[c.other] ?? autre.s; c.finish({ gagnant: a === b ? null : a > b ? c.me : c.other, points: { [c.me]: a, [c.other]: b } }); } }
   }

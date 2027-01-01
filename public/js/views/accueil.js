@@ -1,4 +1,5 @@
 // Accueil : la planète, la distance, le compte à rebours, la question du jour.
+import { LOCALE } from '../langue.js';
 import { h, $, $$, ic, esc, put, text, sheet, toast, hearts, ask } from '../ui/dom.js';
 import { sfx, buzz } from '../ui/sfx.js';
 import { Globe, km } from '../three/globe.js';
@@ -21,7 +22,7 @@ export function upcoming(app) {
   for (const e of s.all('events')) { if (!e.date) continue; if (e.yearly) out.push({ t: e.title, ...yearly(e.date), k: 'etoile', id: e.id }); else if (days(iso(), e.date) >= 0) out.push({ t: e.title, date: e.date, dans: days(iso(), e.date), k: 'etoile', id: e.id }); }
   return out.sort((a, b) => a.dans - b.dans);
 }
-export const dateRow = (e) => { const d = parse(e.date); return `<div class="jour">${d.getDate()}<small>${d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</small></div><div class="grow"><div>${esc(e.t)}</div><div class="dim sm">${jours(e.dans)}${e.sub ? ', ' + esc(e.sub) : ''}</div></div>`; };
+export const dateRow = (e) => { const d = parse(e.date); return `<div class="jour">${d.getDate()}<small>${d.toLocaleDateString(LOCALE, { month: 'short' }).replace('.', '')}</small></div><div class="grow"><div ${e.id ? 'translate="no"' : ''}>${esc(e.t)}</div><div class="dim sm">${jours(e.dans)}${e.sub ? ', ' + esc(e.sub) : ''}</div></div>`; };
 
 export function accueil(app, el) {
   const s = app.store;
@@ -47,13 +48,13 @@ export function accueil(app, el) {
       if (k !== globe.k) { globe.k = k; globe.set(st); }
     }
     const d = p?.city && me.city ? km(me.city, p.city) : null;
-    put($('[data-dist]', el), !p || c.together ? '' : d < 3 ? 'Même ville' : `${Math.round(d).toLocaleString('fr-FR')} km<small>entre vous deux</small>`);
+    put($('[data-dist]', el), !p || c.together ? '' : d < 3 ? 'Même ville' : `${Math.round(d).toLocaleString(LOCALE)} km<small>entre vous deux</small>`);
     const inv = $('[data-inv]', el); if (!p && !inv.firstChild) { const b = h('<div class="card col"><h2>Il manque quelqu’un</h2></div>'); b.append(inviteBlock(s)); inv.append(b); } else if (p) inv.replaceChildren();
     invite(app, $('[data-notif]', el));
     // les compteurs
     const today = iso(), apart = c.apart ? days(c.apart, today) : null, tog = c.since ? days(c.since, today) : null;
-    put($('[data-duo]', el), `<div class="card"><p class="sm dim">Ensemble depuis</p><p class="t num">${tog == null ? '?' : tog.toLocaleString('fr-FR') + ' j'}</p><p class="sm">${c.since ? esc(since(c.since)) || 'depuis aujourd’hui' : '<button class="lien" data-ed>Ajouter la date</button>'}</p></div>
-      <div class="card"><p class="sm dim">${c.together ? 'Réunis depuis' : 'Loin l’un de l’autre'}</p><p class="t num">${c.together ? days(c.togetherSince || today, today) + ' j' : apart == null ? '?' : apart.toLocaleString('fr-FR') + ' j'}</p><p class="sm">${c.together ? 'profitez bien' : c.apart ? 'depuis le ' + long(c.apart, { day: 'numeric', month: 'long' }) : '<button class="lien" data-ed>Ajouter la date</button>'}</p></div>`);
+    put($('[data-duo]', el), `<div class="card"><p class="sm dim">Ensemble depuis</p><p class="t num">${tog == null ? '?' : tog.toLocaleString(LOCALE) + ' j'}</p><p class="sm">${c.since ? esc(since(c.since)) || 'depuis aujourd’hui' : '<button class="lien" data-ed>Ajouter la date</button>'}</p></div>
+      <div class="card"><p class="sm dim">${c.together ? 'Réunis depuis' : 'Loin l’un de l’autre'}</p><p class="t num">${c.together ? days(c.togetherSince || today, today) + ' j' : apart == null ? '?' : apart.toLocaleString(LOCALE) + ' j'}</p><p class="sm">${c.together ? 'profitez bien' : c.apart ? 'depuis le ' + long(c.apart, { day: 'numeric', month: 'long' }) : '<button class="lien" data-ed>Ajouter la date</button>'}</p></div>`);
     tick(); question(); jour.peindre();
     const up = upcoming(app).slice(0, 3);
     put($('[data-dates]', el), `<h2 style="margin-bottom:8px">À fêter bientôt</h2><div class="dates">${up.map((e) => `<div>${dateRow(e)}</div>`).join('') || '<p class="dim">Ajoute vos anniversaires et vos grandes dates.</p>'}</div><button class="lien" data-all>Toutes nos dates</button>`);
@@ -71,14 +72,14 @@ export function accueil(app, el) {
     if (!$('.cr', box)) put(box, head('Retrouvailles dans') + `<div class="cr num">${L.map(() => '<div><b></b><small></small></div>').join('')}</div><div class="barre"><i></i></div><p class="sm" data-pc style="margin-top:9px"></p><button class="lien" style="color:#fff" data-ens>On est déjà ensemble</button></div>`), box._h = null;
     $$('.cr div', box).forEach((e, i) => { text($('b', e), i ? pad(v[i]) : String(v[i])); text($('small', e), L[i]); });
     $('.barre', box).hidden = pc == null; $('.barre i', box).style.width = pc + '%';
-    text($('[data-pc]', box), `Le ${new Date(c.meet).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${new Date(c.meet).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}${c.place ? ', ' + c.place : ''}${pc != null ? `. ${Math.round(pc)} % du chemin est fait.` : ''}`);
+    text($('[data-pc]', box), `Le ${new Date(c.meet).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })} à ${new Date(c.meet).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}${c.place ? ', ' + c.place : ''}${pc != null ? `. ${Math.round(pc)} % du chemin est fait.` : ''}`);
   }
   // ── question du jour ──
   function question() {
     const day = new Date().toISOString().slice(0, 10) /* même jour pour les deux fuseaux */, n = Math.floor(Date.parse(day) / 864e5), q = questions[(n * 37 + 11) % questions.length];
     const mine = s.get('answers', `${day}:${s.me}`), other = s.get('answers', `${day}:${s.other}`), box = $('[data-q]', el);
     if (!mine) { if (box._d !== day + 'q' + !!other) { const had = $('#rep-jour', box)?.value || ''; box._d = day + 'q' + !!other; box._h = null; box.innerHTML = `<div class="card col"><p class="sm dim">Question du jour</p><h2>${esc(q)}</h2><textarea id="rep-jour" rows="2" maxlength="600" aria-label="Ta réponse" placeholder="${other ? esc(app.name(s.other)) + ' a répondu. À toi pour découvrir sa réponse.' : 'Ta réponse…'}"></textarea><button class="b s" data-rep style="justify-self:start;align-self:flex-start">Répondre</button></div>`; $('#rep-jour', box).value = had; } return; }
-    box._d = ''; put(box, `<div class="card col"><p class="sm dim">Question du jour</p><h2>${esc(q)}</h2><p><b>${esc(app.name(s.me))}</b> : ${esc(mine.text)}</p><p>${other ? `<b>${esc(app.name(s.other))}</b> : ${esc(other.text)}` : `<span class="dim">${esc(app.name(s.other))} n’a pas encore répondu.</span>`}</p></div>`);
+    box._d = ''; put(box, `<div class="card col"><p class="sm dim">Question du jour</p><h2>${esc(q)}</h2><p><b>${esc(app.name(s.me))}</b> : <span translate="no">${esc(mine.text)}</span></p><p>${other ? `<b>${esc(app.name(s.other))}</b> : <span translate="no">${esc(other.text)}</span>` : `<span class="dim">${esc(app.name(s.other))} n’a pas encore répondu.</span>`}</p></div>`);
   }
   // ── fenêtres ──
   function edit() {

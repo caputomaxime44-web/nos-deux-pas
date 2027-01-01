@@ -7,7 +7,7 @@ const vide = new Map(), depart = (v = 'ville') => new Map(Object.entries(P.DEPAR
 
 test('chaque pièce demandée existe, avec ses meubles', () => {
   for (const r of ['salon', 'cuisine', 'chambre', 'bain', 'balcon', 'jardin']) { assert.ok(P.PIECES[r], r); assert.ok(Object.values(M).filter((d) => d.t === r).length >= 8, r); }
-  assert.equal(RAYONS.length, 11); assert.ok(Object.keys(M).length > 320); assert.deepEqual(LIEUX, ['ville', 'mer', 'mont']); assert.ok(Object.values(M).every((d) => RAYONS.some(([k]) => k === d.t)));
+  assert.equal(RAYONS.length, 13); assert.ok(Object.keys(M).length > 385); assert.deepEqual(LIEUX, ['ville', 'mer', 'mont']); assert.ok(Object.values(M).every((d) => RAYONS.some(([k]) => k === d.t)));
 });
 test('tous les meubles se construisent et tiennent dans leur encombrement', () => {
   for (const k of Object.keys(M)) { const g = meuble(k), d = M[k]; assert.ok(g.children.length, k);

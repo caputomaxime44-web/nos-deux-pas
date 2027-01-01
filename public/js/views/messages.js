@@ -1,4 +1,5 @@
 // Messages : texte, photos, vocaux, autocollants à votre image, réactions et réponses.
+import { LOCALE } from '../langue.js';
 import { h, $, $$, ic, esc, put, sheet, toast, hearts, ask } from '../ui/dom.js';
 import { sfx, buzz } from '../ui/sfx.js';
 import { iso, days, clock } from '../dates.js';
@@ -6,8 +7,8 @@ import { STICKERS, sticker, portrait } from '../three/portraits.js';
 
 const EMO = ['❤️', '😂', '🥺', '😮', '👍', '🔥'];
 const onlyEmoji = (t) => { try { return t.length < 24 && /^(\p{Extended_Pictographic}|\p{Emoji_Component}|\s)+$/u.test(t) && /\p{Extended_Pictographic}/u.test(t) && [...new Intl.Segmenter().segment(t.trim())].length <= 4; } catch { return false; } };
-const hm = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-const dayName = (d) => { const n = days(d, iso()); return n === 0 ? 'Aujourd’hui' : n === 1 ? 'Hier' : new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...(n > 300 ? { year: 'numeric' } : {}) }); };
+const hm = (t) => new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+const dayName = (d) => { const n = days(d, iso()); return n === 0 ? 'Aujourd’hui' : n === 1 ? 'Hier' : new Date(d + 'T12:00').toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', ...(n > 300 ? { year: 'numeric' } : {}) }); };
 const GESTE = { bisou: ['bisou', 'un bisou', 'bisous'], calin: ['calin', 'un câlin', 'câlins'], pense: ['pense', 'une pensée', 'pensées'] };
 
 /** réduit une photo avant l'envoi */
@@ -21,7 +22,7 @@ export async function shrink(file, max = 1600) {
   return { blob: b, w, h: hh };
 }
 export function photoView(app, p, { del } = {}) {
-  const w = sheet(`<img alt="${esc(p.cap || p.text || 'Photo')}"><div class="bas"><div class="grow"><b>${esc(app.name(p.by))}</b><div>${esc(p.cap || p.text || '')} <span class="sm">${new Date(p.t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div></div>${del && p.by === app.store.me ? `<button class="ib" style="color:#fff" data-del aria-label="Supprimer la photo">${ic('poub')}</button>` : ''}</div>`, { cls: 'plein' });
+  const w = sheet(`<img alt="${esc(p.cap || p.text || 'Photo')}"><div class="bas"><div class="grow"><b>${esc(app.name(p.by))}</b><div translate="no">${esc(p.cap || p.text || '')} <span class="sm">${new Date(p.t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div></div>${del && p.by === app.store.me ? `<button class="ib" style="color:#fff" data-del aria-label="Supprimer la photo">${ic('poub')}</button>` : ''}</div>`, { cls: 'plein' });
   app.store.url(p.blob).then((u) => { $('img', w.el).src = u; }).catch(() => toast('Cette photo n’est pas disponible pour l’instant.'));
   const d = $('[data-del]', w.el); if (d) d.onclick = async () => { if (await ask('Supprimer la photo ?', 'Elle disparaîtra pour vous deux.', 'Supprimer')) { w.close(); del(); } };
 }
@@ -39,13 +40,13 @@ export function messages(app, el) {
 
   const resume = (m) => ({ photo: 'Photo' + (m.text ? ' : ' + m.text : ''), sticker: 'Autocollant', vocal: 'Message vocal', jeu: m.text, geste: `${m.n > 1 ? m.n + ' ' + GESTE[m.g]?.[2] : GESTE[m.g]?.[1]}` }[m.kind] || m.text || '');
   function body(m) {
-    const cite = m.re && s.get('msgs', m.re), q = cite ? `<span class="cite">${esc(app.name(cite.by))} : ${esc(resume(cite))}</span>` : '';
-    if (m.kind === 'photo') return `<button class="bulle photo" data-p>${m.w ? `<img alt="${esc(m.text || 'Photo')}" width="${+m.w || 1}" height="${+m.h || 1}" data-b="${esc(m.blob)}" style="aspect-ratio:${+m.w || 1}/${+m.h || 1};max-height:360px">` : ''}${m.text ? `<span>${esc(m.text)}</span>` : ''}</button>`;
+    const cite = m.re && s.get('msgs', m.re), q = cite ? `<span class="cite">${esc(app.name(cite.by))} : ${`<span ${['sticker', 'vocal', 'geste', 'jeu'].includes(cite.kind) ? '' : 'translate="no"'}>${esc(resume(cite))}</span>`}</span>` : '';
+    if (m.kind === 'photo') return `<button class="bulle photo" data-p>${m.w ? `<img alt="${esc(m.text || 'Photo')}" width="${+m.w || 1}" height="${+m.h || 1}" data-b="${esc(m.blob)}" style="aspect-ratio:${+m.w || 1}/${+m.h || 1};max-height:360px">` : ''}${m.text ? `<span translate="no">${esc(m.text)}</span>` : ''}</button>`;
     if (m.kind === 'sticker') return `<button class="bulle nu" data-menu><img alt="${esc(STICKERS.find((x) => x[0] === m.s)?.[1] || 'Autocollant')}" data-s="${esc(m.s)}"></button>`;
     if (m.kind === 'geste') return `<button class="bulle nu" data-menu><img alt="" data-s="${esc(GESTE[m.g]?.[0] || 'bisou')}"><span class="sm">${esc(m.n > 1 ? `${m.n} ${GESTE[m.g]?.[2]}` : GESTE[m.g]?.[1] || '')}</span></button>`;
     if (m.kind === 'vocal') return `<div class="bulle vocal"><button data-play aria-label="Écouter">${ic('jouer')}</button><div class="onde">${(Array.isArray(m.w) ? m.w : []).slice(0, 40).map((v) => `<i style="height:${Math.max(12, Math.min(100, +v || 0))}%"></i>`).join('')}</div><span class="sm num">${Math.floor((+m.d || 0) / 60)}:${String(Math.round(+m.d || 0) % 60).padStart(2, '0')}</span></div>`;
     if (m.kind === 'jeu') return `<div class="bulle"><p style="margin-bottom:8px">${esc(m.text)}</p><button class="b j s" data-jeu="${esc(m.g)}">Voir</button></div>`;
-    return `<button class="bulle ${!q && onlyEmoji(m.text || '') ? 'gros' : ''}" data-menu>${q}${esc(m.text)}</button>`;
+    return `<button class="bulle ${!q && onlyEmoji(m.text || '') ? 'gros' : ''}" data-menu>${q}<span translate="no">${esc(m.text)}</span></button>`;
   }
   function render() {
     if (!visible) return;
@@ -83,7 +84,7 @@ export function messages(app, el) {
 
   function send(d, push = 'message') { if (reply) { d.re = reply; quote(null); } pinned = true; s.add('msgs', d, push); sfx('envoi'); }
   function quote(id) { reply = id; const r = $('.rep', el), m = id && s.get('msgs', id); r.hidden = !m; if (m) { $('span', r).textContent = `Réponse à ${app.name(m.by)} : ${resume(m)}`; ta.focus(); } }
-  function sendText() { const t = ta.value.trim(); if (!t) return; ta.value = ''; draft(); send({ text: t }); if (/je t.aime/i.test(t)) hearts(24); ta.focus(); }
+  function sendText() { const t = ta.value.trim(); if (!t) return; ta.value = ''; draft(); send({ text: t }); if (/je t.aime|i love you/i.test(t)) hearts(24); ta.focus(); }
   async function photos(files) {
     for (const f of [...files].slice(0, 10)) {
       const end = toast('Envoi de la photo…', { ms: 60000 });
