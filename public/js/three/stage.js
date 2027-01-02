@@ -97,7 +97,8 @@ class Stage {
     if (!this.init()) return COEUR;
     this.pr = 0; const r = this.renderer, pr = r.getPixelRatio(), sz = r.getSize(new THREE.Vector2());
     r.setPixelRatio(1); r.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    this.dessine(scene, camera);
+    // l'appart et la ville ne calculent les ombres qu'une image sur deux : une photo en a toujours besoin
+    const om = this.renderer.shadowMap, au = om.autoUpdate, nu = om.needsUpdate; om.autoUpdate = true; try { this.dessine(scene, camera); } finally { om.autoUpdate = au; om.needsUpdate = nu; }
     const u = r.domElement.toDataURL('image/png');
     r.setPixelRatio(pr); r.setSize(sz.x || 1, sz.y || 1, false);
     if (this.active) this.fit(true);

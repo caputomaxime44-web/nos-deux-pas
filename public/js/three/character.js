@@ -3,6 +3,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { part, clay, clayOf, disposeTree } from './models.js';
 import { Face } from './faces.js';
 import { tenir } from './objets.js';
+import { coupe, coudre, flotter } from './habits.js';
 
 export const SKINS = ['#ffe9da', '#ffdcc2', '#f9c9a4', '#e3a878', '#c0845a', '#96613f', '#6e4530'];
 export const HAIR_COLORS = ['#2b2130', '#2a201e', '#3f2b22', '#553425', '#8a5230', '#c98a4b', '#f0c871', '#d9602f', '#b9b4c4', '#ff8fb0', '#6d7bff', '#4fc4b0'];
@@ -11,6 +12,8 @@ export const EYES = ['#7a4a2b', '#4a3024', '#3f7fd9', '#3f9c62', '#8a6bd0', '#8f
 export const HAIRS = [['court', 'Court'], ['pics', 'En pétard'], ['boucles', 'Bouclé'], ['afro', 'Afro'], ['carre', 'Carré'], ['ondules', 'Ondulés'], ['longs', 'Longs à frange'], ['lisses', 'Longs et lisses'], ['chignon', 'Chignon'], ['queue', 'Queue de cheval'], ['couettes', 'Couettes'], ['tresses', 'Tresses'], ['', 'Sans']];
 export const HATS = [['', 'Rien'], ['bonnet', 'Bonnet'], ['beret', 'Béret'], ['casquette', 'Casquette'], ['chat', 'Oreilles de chat'], ['lapin', 'Oreilles de lapin'], ['grenouille', 'Capuche grenouille'], ['fleurs', 'Couronne de fleurs'], ['couronne', 'Couronne']];
 
+/** ces chapeaux aplatissent les cheveux du dessus */
+const COIFFES = ['bonnet', 'beret', 'casquette', 'grenouille', 'couronne', 'chapeau'];
 const BASE = { skin: '#ffdcc2', hair: 'carre', hairColor: '#8a5230', top: '#ff5d73', cut: '', bottom: '#fff6ea', shoes: '#ffd04f', hat: '', hatColor: '#ffd04f', glasses: '', beard: false, lash: false, eyes: '#7a4a2b', heart: false };
 // Deux personnages prêts à l'emploi, proposés dans l'atelier
 export const READY = [
@@ -81,7 +84,7 @@ export class Character {
     const key = JSON.stringify(look);
     if (key === this.key) return;
     this.key = key;
-    this.look = look = { ...BASE, ...look };
+    this.look = { ...BASE, ...look }; look = coupe(this.look);
     const keep = this.face?.base;
     for (const c of [...this.g.children]) this.g.remove(c);
     this.face?.tex.dispose();
@@ -93,33 +96,34 @@ export class Character {
     const cut = look.cut === 'dosnu' || look.cut === 'maille' ? look.cut : '';
     if (cut === 'dosnu') chest.add(part('torso_nu', skin)); chest.add(part(cut ? 'torso_' + cut : 'torso', top));
     if (look.heart && !cut) chest.add(part('badge', clayOf('#ffffff'), false));
-    const limb = (x, side) => { const a = grp(chest, x, .335, 0); a.add(cut === 'dosnu' ? part('arm_nu', skin) : part(cut ? 'arm_maille' : 'arm', top), part('hand', skin)); if (side) a.scale.x = -1; return a; };
+    const limb = (x, side) => { const a = grp(chest, x, .335, 0); a.add(cut === 'dosnu' || look.manches ? part('arm_nu', skin) : part(cut ? 'arm_maille' : 'arm', top), part('hand', skin)); if (side) a.scale.x = -1; return a; };
     this.armR = limb(-.185, true); this.armL = limb(.185, false);        // droite/gauche du personnage vu de face
     this.legL = grp(this.g, .115, .26, 0); this.legR = grp(this.g, -.115, .26, 0);
-    for (const l of [this.legL, this.legR]) l.add(part('leg', bot), part('shoe', sh));
+    for (const l of [this.legL, this.legR]) l.add(part('leg', look.jambes ? skin : bot), part('shoe', sh));
     const head = this.head = grp(chest, 0, .42, 0);
     head.add(part('head', skin));
     const f = part('face'); head.add(f);
     this.face = new Face(f, 'human', { iris: look.eyes, lash: look.lash, liner: look.liner, lips: look.lips, stub: look.stubble ? look.hairColor : '', big: look.brows, moles: look.moles, brow: shade(look.hair ? look.hairColor : '#553425', -.12) });
     if (keep) this.face.set(keep);
     let hair = look.hair;
-    if (['bonnet', 'beret', 'casquette', 'grenouille', 'couronne'].includes(look.hat) && (hair === 'pics' || hair === 'court')) hair = 'sous';
-    if (['bonnet', 'beret', 'casquette', 'grenouille', 'couronne'].includes(look.hat) && look.hair === 'ondules') hair = 'ondsous';
+    if (COIFFES.includes(look.hat) && (hair === 'pics' || hair === 'court')) hair = 'sous';
+    if (COIFFES.includes(look.hat) && look.hair === 'ondules') hair = 'ondsous';
     if (hair) {
       const h = part('hair_' + hair, hc); head.add(h);
       if (look.hat === 'grenouille') h.scale.set(.93, .95, .96);
     }
     if (look.beard) head.add(part('barbe', hc));
-    if (look.hat) {
+    const wide = hair === 'afro' || hair === 'boucles' || hair === 'ondsous';
+    if (look.hat && look.hat !== 'chapeau') {
       const own = ['grenouille', 'fleurs', 'couronne'].includes(look.hat);
       const h = part('hat_' + look.hat, own ? clayOf('#ffffff') : clayOf(look.hatColor)); head.add(h);
-      const wide = hair === 'afro' || hair === 'boucles' || hair === 'ondsous';
       if (wide && look.hat !== 'grenouille') { h.scale.set(1.13, 1.06, 1.13); h.position.y = hair === 'afro' ? .09 : .02; }
       else if (hair) h.scale.setScalar(1.03);
     }
     if (look.glasses) head.add(glasses(look.glasses));
     if (look.hoops) head.add(...hoops());
     if (look.stud) { const o = new THREE.Mesh(bead ||= share(new THREE.SphereGeometry(.013, 12, 8)), metal('#f4f6ff')); o.position.set(-.034, .316, .432); head.add(o); }
+    coudre(this, look, wide);
     if (this.objet) { const k = this.objet; this.tenus = []; this.objet = ''; this.tiens(k); }
   }
   /** met un objet dans les mains (voir objets.js) ; rien pour les vider */
@@ -153,7 +157,7 @@ export class Character {
     this.chest.rotation.set(c.rx * .65 + c.bx, 0, 0);
     this.head.rotation.set(c.hx - c.rx * .4, c.hy, c.hz);
     this.armL.rotation.set(c.lx, 0, c.lz); this.armR.rotation.set(c.mx, 0, -c.mz);
-    this.legL.rotation.set(c.gx, 0, c.gz); this.legR.rotation.set(c.dx, 0, -c.dz);
+    this.legL.rotation.set(c.gx, 0, c.gz); this.legR.rotation.set(c.dx, 0, -c.dz); if (this.jupe) flotter(this.jupe, c);
   }
   dispose() { this.tiens(''); this.face.tex.dispose(); this.root.removeFromParent(); }
 }

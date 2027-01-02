@@ -104,6 +104,13 @@ const MODELES = {
   parc(b, v, w, d) { b.add(TAPIS.clone(), v === 'mer' ? '#f5dca6' : v === 'mont' ? '#eaf3fd' : '#bfe6a2', 0, .0, 0, { s: [w / 2, 1, d / 2] }).add(TAPIS.clone(), v === 'mont' ? '#cfeaff' : '#6fcbe6', .4, .025, -.5, { s: [1.9, 1, 1.3] }); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; b.sph(.17, .4 + Math.cos(a) * 1.95, .05, -.5 + Math.sin(a) * 1.35, '#c9c6d4', { s: [1.2, .7, 1] }); } banc(b, -2.6, .3, PI / 2 * .6); banc(b, 2.9, 1, -PI / 2 * .6); if (v !== 'mont') for (const [x, q] of [[0, -.4], [.9, -.8]]) b.obj('duck', x, .1, q, .5, x * 3); for (const s of [-1, 1]) b.cyl(.06, 1.7, -2.9 + s * .8, 0, -1.7, '#ff9b5c'); b.cyl(.05, 1.7, -2.9, 1.65 - .85, -1.7, '#ff9b5c', .05, { rz: PI / 2 }).box(.5, .06, .26, -2.9, .5, -1.7, '#4f8dff', .02); for (const s of [-.2, .2]) b.cyl(.015, 1.15, -2.9 + s, .52, -1.7, NUIT); for (const [x, q, f] of [[-1.5, 2, '#ff9db4'], [1.6, 2.2, '#ffd25a'], [3.4, -1.4, '#a990ea'], [-3.5, 1.8, '#ff9b5c']]) pot(b, x, q, v === 'mont' ? BLANC : f, 1.1); },
 };
 
+const FOND = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }); FOND.userData.shared = true;
+/** k = 1 : maison pleine ; k = 0 : presque transparente. Un premier passage ne pose que la profondeur, pour ne jamais voir l'intérieur des murs. */
+function voiler(o, k) {
+  if (!o.voiles) { o.voiles = []; for (const m of [...o.children]) { const d = m.material, c = d.clone(); c.onBeforeCompile = d.onBeforeCompile; c.customProgramCacheKey = d.customProgramCacheKey; c.transparent = true; c.depthWrite = false; c.userData = {}; const f = new THREE.Mesh(m.geometry, FOND); f.position.copy(m.position); f.renderOrder = 2; f.visible = false; if (!d.transparent) o.add(f); o.voiles.push({ m, d, c, f }); } }
+  for (const { m, d, c, f } of o.voiles) { const plein = k >= 1; m.material = plein ? d : c; m.renderOrder = plein ? 0 : 3; f.visible = !plein; c.opacity = d.opacity * (.28 + .72 * k); c.color.copy(d.color); }
+}
+
 let atlas = {};
 /** toutes les enseignes d'un bourg peintes sur une seule image */
 function enseignes(v, L) {
@@ -129,7 +136,7 @@ export class Bourg {
     for (const f of FACADE) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) T.push([s * 2.9, .024, f + RUE[0] + .6 + i * .8, 1, 0]); const m = many(new THREE.BoxGeometry(.85, .012, .17), T, uni(C.ligne), false); m.receiveShadow = true; m.castShadow = false; this.g.add(m);
   }
   batir(p) {
-    const v = this.v, b = new Atelier(), o = new THREE.Group(), c = (MURS[v][p.id] || CREME); MODELES[p.id](b, v, p.w, p.d, c); monter(o, b, this.lum); o.position.set(p.x, 0, p.z); o.rotation.y = p.a; o.k = 1; o.userData.lieu = p.id; this.g.add(o); this.bat.set(p.id, o);
+    const v = this.v, b = new Atelier(), o = new THREE.Group(), c = (MURS[v][p.id] || CREME); MODELES[p.id](b, v, p.w, p.d, c); monter(o, b, this.lum); o.position.set(p.x, 0, p.z); o.rotation.y = p.a; o.k = 1; o.haut = new THREE.Box3().setFromObject(o).max.y; o.userData.lieu = p.id; this.g.add(o); this.bat.set(p.id, o);
     if (ENSEIGNES[p.id][2][v] && p.id !== 'maison') { const A = enseignes(v, Object.keys(LIEUXQ).filter((k) => ENSEIGNES[k][2][v])), [u0, v0, uw, vh] = A.R[p.id], q = PLACE[p.id] || [Math.min(4.4, p.w * .68), 2.42, .2], gg = new THREE.PlaneGeometry(q[0], q[0] * 96 / 512), uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * uw, v0 + uv.getY(i) * vh); const m = new THREE.Mesh(gg, this.men ||= new THREE.MeshBasicMaterial({ map: A.x, transparent: true, toneMapped: false })); const zz = p.id === 'aero' ? p.d * .4 : p.d / 2; m.position.set(p.id === 'plantes' ? 0 : 0, q[1] + q[0] * 96 / 1024, zz + q[2] + .1); if (p.id === 'parc') m.position.z = p.d / 2 - .2; o.add(m); const s = new Atelier(); s.box(q[0] * .98, q[0] * 96 / 512 * .9, .07, 0, q[1] + q[0] * .01, m.position.z - .06, CREME, .03); if (p.id === 'parc') for (const k of [-1, 1]) s.cyl(.07, q[1] + .6, k * q[0] * .45, 0, m.position.z - .1, BOIS2); monter(o, s); }
   }
   nature() {
@@ -145,14 +152,13 @@ export class Bourg {
     const ga = this.L.find((p) => p.id === 'gare'), tr = new THREE.Group(), B = new Atelier(), ct = { ville: '#e5546f', mer: '#3fb8c9', mont: '#ff7f6e' }[v]; for (let i = 0; i < 3; i++) { const x = -i * 2.9; B.box(2.7, 1.25, 1.15, x, .28, 0, ct, .2).box(2.4, .5, 1.18, x, .8, 0, '*#fff3d0', .05).box(2.5, .12, 1, x, 1.5, 0, CREME, .05); roues(B, [[x - .8, .45], [x + .8, .45], [x - .8, -.45], [x + .8, -.45]], .18, .1); } B.box(.3, .5, .9, 1.35, .75, 0, '*#cfeaff', .05).sph(.12, 1.42, .45, .3, '*#fff3c4').sph(.12, 1.42, .45, -.3, '*#fff3c4'); monter(tr, B, this.lum); g.add(tr); this.vifs.push((t) => { const c = t % 26, x = c < 6 ? -30 + 30 * (1 - (1 - c / 6) ** 2) : c < 14 ? 0 : 34 * Math.min(1, (c - 14) / 6) ** 2, [a, b] = versLieu(ga, x + 2, -ga.d / 2 - .15); tr.visible = Math.abs(a) < 36 && c < 20; const e = Math.max(.01, Math.min(1, (36 - Math.abs(a)) / 3)); tr.scale.setScalar(e); tr.position.set(a, 0, b); tr.rotation.y = ga.a; });
     const av = new THREE.Group(), E = new Atelier(); avion(E, 0, 0, 0, 1.3, '#ff9db4'); monter(av, E); g.add(av); this.vifs.push((t) => { const c = (t % 34) / 14; av.visible = c < 1; av.position.set(-42 + c * 84, 11 + Math.sin(c * PI) * 4, -14 - c * 8); av.rotation.set(0, .1, .12 * Math.cos(c * PI)); });
   }
-  /** x, z : où est-on ; ce qui cache la vue s'abaisse */
+  /** x, z : où est-on ; une maison qui passe devant devient transparente, sans changer de forme */
   update(dt, t, N, x, z, gens = []) {
-    for (const p of this.L) { const o = this.bat.get(p.id), dz = p.z + p.d / 2 - z, cache = p.id !== 'parc' && dz > .4 && dz < this.recul && Math.abs(p.x - x) < p.w / 2 + 3.2 ? 0 : 1; if (o.k !== cache) { o.k = Math.abs(cache - o.k) < .02 ? cache : o.k + (cache - o.k) * Math.min(1, dt * 7); o.scale.y = .1 + .9 * o.k; } }
+    for (const p of this.L) { const o = this.bat.get(p.id), dos = p.z - p.d / 2 - z, but = p.id !== 'parc' && p.z > z && dos < o.haut * 1.15 + .6 && Math.abs(p.x - x) < p.w / 2 + 1.5 ? 0 : 1; if (o.k !== but) { o.k = Math.abs(but - o.k) < .02 ? but : o.k + (but - o.k) * Math.min(1, dt * 6); voiler(o, o.k); } }
     for (const f of this.vifs) f(t, dt, gens); if (this.neige) { this.neige.position.set(x, 0, z - 2); this.neige.tick(dt, t); } if (this.ecume) { const k = 1 + Math.sin(t * .8) * .006; this.ecume.scale.set(k, 1, k); }
     if (this.nk !== N) { this.nk = N; for (const m of this.lum) m.color.setRGB(.7 + .3 * N, .8 + .16 * N, .97 - .12 * N); this.men?.color.setScalar(1 - .12 * N); }
   }
-  dispose() { this.g.removeFromParent(); disposeTree(this.g); }
+  dispose() { for (const o of this.bat.values()) for (const { m, d, c } of o.voiles || []) { m.material = d; c.dispose(); } this.g.removeFromParent(); disposeTree(this.g); }
 }
-Bourg.prototype.recul = 9;
 let pal; function palme() { if (pal) return pal; const b = new Atelier(); for (let i = 0; i < 7; i++) b.cyl(.1 - i * .005, .3, Math.sin(i * .25) * .06 * i, i * .28, 0, i % 2 ? BOIS2 : BOIS, .088 - i * .005); for (let i = 0; i < 8; i++) { const g = new THREE.SphereGeometry(1, 6, 10), p = g.attributes.position, h = i % 2 ? .4 : .25; g.rotateX(PI / 2); for (let j = 0; j < p.count; j++) { const u = (p.getZ(j) + 1) / 2, x = p.getX(j); p.setXYZ(j, x * .16, p.getY(j) * .025 - Math.abs(x) * .06 + Math.sin(u * 2.5) * h - u * u * h * .95, u * .95); } g.computeVertexNormals(); b.add(g, i % 2 ? '#5fb36a' : '#7cc97a', .36, 2, 0, { ry: i * PI / 4 }); } for (const [x, z] of [[.28, .1], [.44, .08], [.36, -.1]]) b.sph(.09, x, 1.92, z, '#7d553b'); pal = b.fin('F'); pal.userData.shared = true; return pal; }
 export { monter };

@@ -2,6 +2,7 @@
 import './navigateur.mjs';
 import test from 'node:test'; import assert from 'node:assert/strict';
 const Q = await import('../public/js/games/quartier-plan.js'), V = await import('../public/js/games/vie.js'), { MEUBLES: M } = await import('../public/js/games/meubles.js'), { Store } = await import('../public/js/store/base.js');
+const T = await import('../public/js/tenues.js');
 const BOURGS = ['ville', 'mer', 'mont'];
 const couple = () => { const s = new Store(), t = { v: 1.8e12 }; s.me = 'a'; s.now = () => t.v; const look = (w) => ({ skin: w === 'a' ? '#111111' : '#222222' }), de = (w) => ({ get store() { s.me = w; return s; }, look }); const a = new V.Vie(de('a')), b = new V.Vie(de('b')); return { s, t, a: new Proxy(a, moi('a', s)), b: new Proxy(b, moi('b', s)) }; };
 const moi = (w, s) => ({ get(o, k) { s.me = w; const v = Reflect.get(o, k, o); return typeof v === 'function' ? (...x) => { s.me = w; return v.apply(o, x); } : v; } });
@@ -37,4 +38,14 @@ test('cadeaux, voisins, voitures et rayons', () => {
   for (const v of BOURGS) { assert.equal(V.VOISINS[v].length, 3); assert.ok(V.CARTE[v].length > 3); for (const k of V.CONCESSION[v]) assert.ok(V.AUTOS[k], k); for (const l of ['epicerie', 'nuit', 'pharma', 'plantes']) for (const k of V.rayon(l, v)) assert.ok(V.PRODUITS[k], l + k); } for (const [, , , , L] of V.BOUTIQUES) for (const k of L) assert.ok(V.PRODUITS[k], k); assert.ok(V.BOUTIQUES.length >= 8);
   const d = a.demande('mer', 1); assert.ok(d); assert.equal(a.rendre('mer', 1), null); a.acheter(d.k); const av = a.argent; assert.equal(a.rendre('mer', 1).g, d.g); assert.equal(a.argent, av + d.g); assert.equal(b.demande('mer', 1), null); assert.equal(b.amitie('mer', 1), 1); t.v += 86400e3; assert.ok(b.demande('mer', 1));
   assert.ok(a.acheterAuto('mini', '#ff0000')); assert.equal(b.autos.length, 1); assert.equal(b.essence, 15); assert.ok(b.rouler('mini', 200)); assert.equal(a.essence, 10); while (a.rouler('mini', 100)); assert.equal(b.essence, 0); assert.equal(a.plein(100), V.RESERVOIR); assert.equal(a.essence, V.RESERVOIR); assert.ok(a.rouler('velo', 999));
+});
+
+test('garde-robe : on porte ce qu’on a, à deux sans se voler ses habits', () => {
+  const { a, b, s } = couple(); s.put('people', 'a', { name: 'A' }); s.put('people', 'b', { name: 'B' }); a.commencer(); a.gagner(3000);
+  for (const k in T.HABITS) { assert.ok(V.PRODUITS[k], k); assert.ok(T.PLACES.includes(T.HABITS[k][0]), k); assert.ok(V.BOUTIQUES.some((x) => x[4].includes(k)), k); }
+  assert.equal(a.porter('robe'), false); a.acheter('robe'); assert.ok(a.porter('robe')); assert.equal(a.tenue().haut[0], 'robe'); assert.equal(s.get('people', 'a').name, 'A');
+  assert.equal(b.libre('robe'), 0); assert.equal(b.porter('robe'), false); a.acheter('robe'); assert.ok(b.porter('robe')); assert.ok(b.porter('robe', '#3fb8c9')); assert.equal(b.tenue().haut[1], '#3fb8c9');
+  a.acheter('pull'); assert.ok(a.porter('pull')); assert.deepEqual(Object.keys(a.tenue()), ['haut']); assert.ok(a.porter('pull')); assert.deepEqual(a.tenue(), {});
+  a.acheter('chapeau'); a.porter('chapeau'); assert.ok(a.offrir('chapeau', '')); assert.deepEqual(a.tenue(), {}); assert.equal(b.libre('chapeau'), 0); b.ouvrir(b.aOuvrir[0].id); assert.equal(b.libre('chapeau'), 1); assert.equal(a.libre('chapeau'), 0); assert.ok(b.porter('chapeau')); assert.ok(b.garderobe.includes('chapeau')); assert.ok(!a.garderobe.includes('chapeau')); b.deshabiller(); assert.deepEqual(b.tenue(), {});
+  assert.deepEqual(T.propre({ haut: ['jean', '#ffffff'], tete: ['couronne', '#000000'], cou: ['echarpe', 'rouge'], x: 1, yeux: 'non', pieds: ['constructor', ''] }), { tete: ['couronne', T.HABITS.couronne[1]], cou: ['echarpe', T.HABITS.echarpe[1]] }); const l = { top: 1 }; assert.equal(T.habille(l, null), l); assert.equal(T.habille(l, { yeux: ['lunettes'] }).tenue.yeux[0], 'lunettes');
 });

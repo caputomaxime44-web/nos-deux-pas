@@ -6,6 +6,8 @@ import { part, clayOf, disposeTree } from './models.js';
 import { light, stage } from './stage.js';
 
 const cache = new Map();
+/** une tenue change souvent : on ne garde que les dernières images */
+const garder = (k, u) => { cache.set(k, u); if (cache.size > 160) cache.delete(cache.keys().next().value); };
 const V = THREE.Vector3;
 export const STICKERS = [
   ['bisou', 'Bisou'], ['coeur', 'Je t’aime'], ['calin', 'Câlin'], ['manque', 'Tu me manques'], ['coucou', 'Coucou'], ['rire', 'Mdr'], ['hourra', 'Youpi'], ['danse', 'On danse'],
@@ -50,31 +52,33 @@ export function sticker(id, look, look2) {
       if (id === 'coeur') heart(0, 1.62, .1, .34); if (id === 'pense') { heart(.62, 1.5, 0, .2); heart(.45, 1.28, .1, .1); } if (id === 'manque') heart(.6, .32, .2, .2, .5);
       return [c];
     }, 300, 300, { target: [0, id === 'coeur' ? .93 : .8, 0], dist: id === 'coeur' ? 5 : 4.6, fov: 25 });
-    cache.set(k, cut(u));
+    garder(k, cut(u));
   }
   return cache.get(k);
 }
 export function portrait(look, p = 'repos', f = 'joie', big = false) {
   const k = 'p' + p + f + big + JSON.stringify(look);
-  if (!cache.has(k)) cache.set(k, studio((s) => [pose(s, look, p, f)], 260, 260, big ? {} : { target: [0, 1.1, 0], dist: 3.0 }));
+  if (!cache.has(k)) garder(k, studio((s) => [pose(s, look, p, f)], 260, 260, big ? {} : { target: [0, 1.1, 0], dist: 3.0 }));
   return cache.get(k);
 }
+/** essayage devant la glace : jamais gardé, la tenue change à chaque touche */
+export const essayage = (look, ry = 0, p = 'repos') => studio((s) => [pose(s, look, p, 'joie', 0, ry)], 560, 500, { target: [0, .74, 0], dist: 4.9, dir: [0, .1, 1] });
 /** portrait en pied, avec ce que le personnage tient à cet endroit */
 export function portraitAvec(look, p, f, objet) {
   const k = 'o' + p + f + objet + JSON.stringify(look);
-  if (!cache.has(k)) cache.set(k, studio((s) => { const c = pose(s, look, p, f, 0, -.12); c.tiens(objet); return [c]; }, 200, 200, { target: [0, .72, 0], dist: 4.4 }));
+  if (!cache.has(k)) garder(k, studio((s) => { const c = pose(s, look, p, f, 0, -.12); c.tiens(objet); return [c]; }, 200, 200, { target: [0, .72, 0], dist: 4.4 }));
   return cache.get(k);
 }
 export function petShot(kind, wear, f = 'joie', a = 'repos') {
   const k = 'a' + kind + f + a + JSON.stringify(wear || {});
-  if (!cache.has(k)) cache.set(k, studio((s) => { const p = new Pet(kind); p.dress(wear); p.play(a, f); for (let i = 0; i < 25; i++) p.update(.05); p.root.rotation.y = .3; s.add(p.root); return [p]; }, 260, 260, { target: [0, kind === 'lapin' ? .62 : .5, 0], dist: 3.1 }));
+  if (!cache.has(k)) garder(k, studio((s) => { const p = new Pet(kind); p.dress(wear); p.play(a, f); for (let i = 0; i < 25; i++) p.update(.05); p.root.rotation.y = .3; s.add(p.root); return [p]; }, 260, 260, { target: [0, kind === 'lapin' ? .62 : .5, 0], dist: 3.1 }));
   return cache.get(k);
 }
 export function hatShot(name, color) {
   const k = 'h' + name + color;
-  if (!cache.has(k)) cache.set(k, studio((s) => { const n = { noeud: 'bow', papillon: 'bow', echarpe: 'scarf' }[name], o = part(n || 'hat_' + name, ['fleurs', 'couronne', 'grenouille'].includes(name) ? clayOf('#ffffff') : clayOf(color)); if (n) o.scale.setScalar(2.4); else o.position.y = -.75; o.rotation.y = .4; s.add(o); }, 200, 200, { target: [0, 0, 0], dist: 4.2, dir: [0, .35, 1] }));
+  if (!cache.has(k)) garder(k, studio((s) => { const n = { noeud: 'bow', papillon: 'bow', echarpe: 'scarf' }[name], o = part(n || 'hat_' + name, ['fleurs', 'couronne', 'grenouille'].includes(name) ? clayOf('#ffffff') : clayOf(color)); if (n) o.scale.setScalar(2.4); else o.position.y = -.75; o.rotation.y = .4; s.add(o); }, 200, 200, { target: [0, 0, 0], dist: 4.2, dir: [0, .35, 1] }));
   return cache.get(k);
 }
 /** image d'une scène quelconque : build(scene) rend une liste à libérer */
-export function scenic(key, build, o) { if (!cache.has(key)) cache.set(key, studio(build, 620, 420, o)); return cache.get(key); }
+export function scenic(key, build, o) { if (!cache.has(key)) garder(key, studio(build, 620, 420, o)); return cache.get(key); }
 export { pose };

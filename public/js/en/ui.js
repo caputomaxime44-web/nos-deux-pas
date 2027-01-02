@@ -3102,4 +3102,30 @@ sans essence¦no petrol needed
 {} bleus¦{} blue
 {} jaunes¦{} yellow
 {} minutes¦{} minutes
+Les hauts¦Tops
+Les bas¦Bottoms
+T-shirt¦T-shirt
+Manteau¦Coat
+Jean¦Jeans
+Short¦Shorts
+Bottes¦Boots
+Casquette¦Cap
+Lunettes de soleil¦Sunglasses
+Écharpe¦Scarf
+Essayer dans ma garde-robe¦Try on in my wardrobe
+{} : tu veux l’essayer ?¦{}: want to try it on?
+Porter¦Wear it
+Le porter tout de suite¦Wear it right now
+Ma garde-robe¦My wardrobe
+Tourner le personnage¦Turn the character
+Couleur : {}¦Colour: {}
+Elle est encore vide. En ville, la boutique Fil et Bouton de la galerie marchande vend des vêtements, et L’Écrin des bijoux.¦It’s still empty. In town, the Thread & Button shop in the mall sells clothes, and The Jewel Box sells jewellery.
+Porté¦Wearing
+À enfiler¦Put it on
+Sur {}¦On {}
+Tout enlever¦Take everything off
+Touche un vêtement porté pour l’enlever. Ta moitié voit cette tenue partout : en ville, à la maison, dans les jeux et sur les autocollants.¦Tap something you’re wearing to take it off. Your other half sees this outfit everywhere: in town, at home, in the games and on the stickers.
+{} porte déjà ce vêtement. Il en faudrait un deuxième !¦{} is already wearing that. You’d need a second one!
+Les vêtements de ta garde-robe passent par-dessus ceux que tu choisis ici.¦The clothes from your wardrobe go over the ones you choose here.
+Accessoires¦Accessories
 `;

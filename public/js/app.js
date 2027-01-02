@@ -12,6 +12,7 @@ import { animal } from './views/animal.js';
 import { jeux } from './views/jeux.js';
 import { nous } from './views/nous.js';
 import { parler } from './langue.js';
+import { habille } from './tenues.js';
 import { now } from './pet-life.js';
 import * as fond from './fond.js';
 import * as notifs from './notifs.js';
@@ -23,7 +24,7 @@ export const app = {
   get me() { return this.store.get('people', this.store.me) || {}; },
   get partner() { return this.store.get('people', this.store.other); },
   get couple() { return this.store.get('couple', 'main') || {}; },
-  look(who) { return this.store.get('people', who)?.look || DEFAULT_LOOKS[who]; },
+  look(who) { const p = this.store.get('people', who); return habille(p?.look || DEFAULT_LOOKS[who], p?.tenue); },
   name(who) { return this.store.get('people', who)?.name || (who === this.store.me ? 'Toi' : 'Ta moitié'); },
   go(tab) {
     if (!this.views[tab]) return;

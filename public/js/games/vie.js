@@ -1,6 +1,7 @@
 // La vie en ville : argent, métiers, magasins, garde-manger, cadeaux, enfants, voitures. Que des règles, aucun affichage.
 // Chacun n'écrit que dans son propre carnet (tiroir « bourse », fiche a ou b) et on additionne les deux : deux achats au même instant ne s'effacent pas.
 import { uid } from '../store/base.js';
+import { HABITS, propre, changer, porte } from '../tenues.js';
 
 const H = 3600e3, J = 24 * H, lim = (v, a, b) => Math.max(a, Math.min(b, v)), nb = (v) => typeof v === 'number' && Number.isFinite(v) ? v : 0;
 export const DEPART = 400, PRIME = 40, MAXLIVRET = 60, REMISE = .8;
@@ -13,6 +14,7 @@ export const PRODUITS = {
   sirop: P('Sirop pour la toux', '🧴', 12, 'soin'), pansement: P('Pansements rigolos', '🩹', 6, 'soin', 4), vitamine: P('Vitamines', '💊', 14, 'soin', 28), tisane: P('Tisane', '🍵', 7, 'soin', 14), creme: P('Crème solaire', '☀️', 10, 'soin', 6), baume: P('Baume à lèvres', '💋', 8, 'cadeau'),
   bouquet: P('Bouquet de roses', '💐', 25, 'cadeau'), rose: P('Une rose', '🌹', 9, 'cadeau'), tournesol: P('Tournesol', '🌻', 11, 'cadeau'), cactusc: P('Petit cactus', '🌵', 13, 'cadeau'), trefle: P('Trèfle à quatre feuilles', '🍀', 18, 'cadeau'),
   robe: P('Jolie robe', '👗', 70, 'cadeau'), chemise: P('Chemise', '👔', 55, 'cadeau'), pull: P('Gros pull', '🧶', 48, 'cadeau'), baskets: P('Baskets', '👟', 85, 'cadeau'), sacm: P('Sac à main', '👜', 110, 'cadeau'), chapeau: P('Chapeau', '👒', 38, 'cadeau'),
+  tshirt: P('T-shirt', '👕', 32, 'cadeau'), manteau: P('Manteau', '🧥', 140, 'cadeau'), jean: P('Jean', '👖', 60, 'cadeau'), short: P('Short', '🩳', 30, 'cadeau'), bottes: P('Bottes', '👢', 95, 'cadeau'), casquette: P('Casquette', '🧢', 28, 'cadeau'), lunettes: P('Lunettes de soleil', '🕶️', 45, 'cadeau'), echarpe: P('Écharpe', '🧣', 26, 'cadeau'),
   bague: P('Bague', '💍', 220, 'cadeau'), collier: P('Collier de perles', '📿', 130, 'cadeau'), montre: P('Montre', '⌚', 160, 'cadeau'), couronne: P('Couronne', '👑', 300, 'cadeau'),
   doudou: P('Nounours', '🧸', 22, 'enfant'), puzzle: P('Puzzle', '🧩', 15, 'enfant'), cerf: P('Cerf-volant', '🪁', 18, 'enfant'), ballon: P('Ballon', '⚽', 12, 'enfant'), robot: P('Robot', '🤖', 34, 'enfant'), peinture: P('Peinture', '🎨', 16, 'enfant'),
   roman: P('Roman d’amour', '📖', 12, 'cadeau'), bd: P('Manga', '📚', 10, 'cadeau'), carnet: P('Carnet secret', '📔', 9, 'cadeau'), cahiers: P('Cahiers et crayons', '✏️', 15, 'ecole'), cartable: P('Cartable', '🎒', 30, 'ecole'), ordi: P('Ordinateur d’étudiant', '💻', 180, 'ecole'),
@@ -23,7 +25,7 @@ export const PRODUITS = {
   guitarej: P('Guitare', '🎸', 120, 'cadeau'), disque: P('Vinyle', '💿', 22, 'cadeau'),
 };
 export const BOUTIQUES = [
-  ['mode', 'Fil et Bouton', '👗', '#ffc2d4', ['robe', 'chemise', 'pull', 'baskets', 'sacm', 'chapeau']], ['bijoux', 'L’Écrin', '💍', '#d9ccff', ['bague', 'collier', 'montre', 'couronne']], ['jouets', 'Le Coffre à jouets', '🧸', '#ffe08a', ['doudou', 'puzzle', 'cerf', 'ballon', 'robot', 'peinture']],
+  ['mode', 'Fil et Bouton', '👗', '#ffc2d4', ['robe', 'tshirt', 'chemise', 'pull', 'manteau', 'jean', 'short', 'baskets', 'bottes', 'chapeau', 'casquette', 'lunettes', 'echarpe', 'sacm']], ['bijoux', 'L’Écrin', '💍', '#d9ccff', ['bague', 'collier', 'montre', 'couronne']], ['jouets', 'Le Coffre à jouets', '🧸', '#ffe08a', ['doudou', 'puzzle', 'cerf', 'ballon', 'robot', 'peinture']],
   ['livres', 'Page Blanche', '📚', '#ffd6a8', ['roman', 'bd', 'carnet', 'cahiers', 'cartable']], ['tech', 'Pixel et Cie', '🎧', '#b9dcff', ['casque', 'appareil', 'console', 'telephone', 'ordi']], ['beaute', 'Doux Nuage', '🌸', '#ffd0e6', ['parfum', 'savon', 'bougie', 'rouge', 'baume']],
   ['bonbons', 'Sucre d’Or', '🍭', '#c9f0dc', ['chocolats', 'macarons', 'donut', 'glace']], ['animaux', 'Poils et Plumes', '🐾', '#e8d5bd', ['croquettes', 'balle', 'poisson']], ['musique', 'La Note Bleue', '🎸', '#a9dcf0', ['guitarej', 'disque', 'casque']],
 ];
@@ -126,9 +128,19 @@ export class Vie {
   /** donner quelque chose à un enfant */
   offrirEnfant(id, k) { const e = this.s.get('enfants', id), p = PRODUITS[k]; if (!e || !p || !this.nombre('sac', k)) return false; if (k === 'sirop') { if (!e.rhume) return false; } else if (!['enfant', 'ecole'].includes(p.k) && !p.en) return false; this.bouge('sac', k, -1); this.s.patch('enfants', id, k === 'sirop' ? { rhume: 0, hu: Math.min(100, nb(e.hu) + 10) } : { hu: Math.min(100, nb(e.hu) + 10 + Math.round(p.p / 2)), ...(p.k === 'ecole' ? { pts: nb(e.pts) + .5 } : {}) }); return true; }
   // ── cadeaux ──
-  offrir(k, mot) { const p = PRODUITS[k]; if (!p || !this.nombre('sac', k)) return false; this.bouge('sac', k, -1); this.s.add('cadeaux', { k, mot: String(mot || '').slice(0, 120) }, 'cadeau'); return true; }
+  offrir(k, mot) { const p = PRODUITS[k]; if (!p || !this.nombre('sac', k)) return false; this.bouge('sac', k, -1); if (porte(this.tenue(), k) && !this.offerts(k) && !this.nombre('sac', k)) this.porter(k); this.s.add('cadeaux', { k, mot: String(mot || '').slice(0, 120) }, 'cadeau'); return true; }
   get aOuvrir() { return this.s.all('cadeaux').filter((c) => c.by === this.s.other && !c.ouvert && PRODUITS[c.k]); }
   ouvrir(id) { const c = this.s.get('cadeaux', id); if (!c || c.ouvert) return null; this.s.patch('cadeaux', id, { ouvert: this.s.now() }); return c; }
+  // ── garde-robe ──
+  tenue(w = this.s.me) { return propre(this.s.get('people', w)?.tenue); }
+  /** les vêtements qu'on m'a offerts sont à moi ; ceux du sac commun servent à tous les deux */
+  offerts(k, w = this.s.me) { return this.s.all('cadeaux').filter((c) => c.k === k && c.ouvert && c.by && c.by !== w).length; }
+  /** exemplaires que je peux porter : un vêtement du sac déjà sur l'autre n'est plus libre */
+  libre(k) { const o = this.s.other, pris = porte(this.tenue(o), k) && !this.offerts(k, o) ? 1 : 0; return Math.max(0, this.offerts(k) + this.nombre('sac', k) - pris); }
+  get garderobe() { return Object.keys(HABITS).filter((k) => PRODUITS[k] && (this.offerts(k) || this.nombre('sac', k))); }
+  /** met, enlève ou recolore ; rend faux si le vêtement n'est pas libre */
+  porter(k, c) { const t = this.tenue(); if (!HABITS[k] || !porte(t, k) && !this.libre(k)) return false; this.s.patch('people', this.s.me, { tenue: changer(t, k, c) }); return true; }
+  deshabiller() { this.s.patch('people', this.s.me, { tenue: {} }); }
   // ── voisins ──
   amitie(v, n) { return Math.max(0, this.somme((c) => c.ami?.[v + n])); }
   /** la demande du jour d'un voisin, la même pour les deux ; null si elle est déjà faite */
